@@ -72,16 +72,16 @@ jobs:
           VITE_BASE: ./
         run: npm run build
 
-      - name: Generate Capacitor iOS project (Swift Package Manager)
+      - name: Generate Capacitor iOS project
         run: |
           npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
-          npx cap add ios --packagemanager SPM
+          npx cap add ios
           npx cap sync ios
 
       - name: Build unsigned iOS Simulator App
         run: |
           xcodebuild \
-            -project ios/App/App.xcodeproj \
+            -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
