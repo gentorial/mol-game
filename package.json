@@ -1,0 +1,39 @@
+{
+  "name": "mol-game",
+  "version": "1.0.0",
+  "description": "膜 · 赶课 — USTC 3D Anime Campus Action RPG (Three.js + Rapier3D + Blender 5.3)",
+  "license": "MIT",
+  "author": "gentorial",
+  "homepage": "https://gentorial.github.io/mol-game/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gentorial/mol-game.git"
+  },
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "extract:legacy": "node scripts/extract-legacy.mjs",
+    "build:models": "\"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_props_kit.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_west_core_heroes.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_west_mid_batch2.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_east_heroes.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_entities_kit.py"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.175.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}

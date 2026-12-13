@@ -1,0 +1,60 @@
+name: Build Desktop (Windows / macOS / Linux)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            flag: --win
+          - os: macos-latest
+            platform: macos
+            flag: --mac
+          - os: ubuntu-latest
+            platform: linux
+            flag: --linux
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Build offline web bundle
+        env:
+          VITE_BASE: ./
+        run: npm run build
+
+      - name: Install Electron & electron-builder
+        run: npm install --no-save electron@35 electron-builder@25
+
+      - name: Package desktop binary (${{ matrix.platform }})
+        run: npx electron-builder ${{ matrix.flag }} --config electron-builder.json --publish never
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mol-game-desktop-${{ matrix.platform }}
+          path: |
+            release/*.exe
+            release/*.zip
+            release/*.dmg
+            release/*.AppImage
+            release/*.tar.gz
+          if-no-files-found: error

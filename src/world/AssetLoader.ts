@@ -1,0 +1,117 @@
+import * as THREE from 'three';
+import type {
+  BlueRoadsData,
+  CampusMapData,
+  FacadeRefMap,
+  FloorPlanCollection,
+  Teach3PlansData,
+  WestGradeData,
+} from '@/types/world';
+import { ModelLoader } from '@/render/ModelLoader';
+import type { ToonMaterials } from '@/render/ToonMaterials';
+
+export type HighPolyModelMap = Map<string, THREE.Group>;
+
+export function assetUrl(path: string): string {
+  const base = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  return `${base}${clean}`;
+}
+
+export const HIGH_POLY_MODEL_URLS: Record<string, string> = {
+  // Props, Foliage, Furniture, Vehicles & Statues (11)
+  tree_deciduous: '/models/props/tree_deciduous.glb',
+  tree_metasequoia: '/models/props/tree_metasequoia.glb',
+  tree_sakura: '/models/props/tree_sakura.glb',
+  street_lamp_ustc: '/models/props/street_lamp_ustc.glb',
+  classroom_desk_chair: '/models/props/classroom_desk_chair.glb',
+  dorm_loft_unit: '/models/props/dorm_loft_unit.glb',
+  bench_campus: '/models/props/bench_campus.glb',
+  hedge_trimmed: '/models/props/hedge_trimmed.glb',
+  bike_campus: '/models/props/bike_campus.glb',
+  ebike_campus: '/models/props/ebike_campus.glb',
+  statue_bronze: '/models/props/statue_bronze.glb',
+  // Hero Landmarks — West Core + West Batch 2 + Mid + East Showcase (13)
+  yexi_pavilion: '/models/landmarks/yexi_pavilion.glb',
+  west_library_hero: '/models/landmarks/west_library_hero.glb',
+  west_activity_hero: '/models/landmarks/west_activity_hero.glb',
+  yexi_pergola: '/models/landmarks/yexi_pergola.glb',
+  yexi_stage_canopy: '/models/landmarks/yexi_stage_canopy.glb',
+  stone_lion: '/models/landmarks/stone_lion.glb',
+  mid_gym_roof_hero: '/models/landmarks/mid_gym_roof_hero.glb',
+  mid_training_dome: '/models/landmarks/mid_training_dome.glb',
+  east_auditorium_hero: '/models/landmarks/east_auditorium_hero.glb',
+  west_synchrotron_hero: '/models/landmarks/west_synchrotron_hero.glb',
+  west_life_science_hero: '/models/landmarks/west_life_science_hero.glb',
+  west_canteen_hero: '/models/landmarks/west_canteen_hero.glb',
+  mid_taoliyuan_hero: '/models/landmarks/mid_taoliyuan_hero.glb',
+  east_history_hero: '/models/landmarks/east_history_hero.glb',
+  east_tower16_hero: '/models/landmarks/east_tower16_hero.glb',
+  east_material_b_hero: '/models/landmarks/east_material_b_hero.glb',
+  east_canteen_hero: '/models/landmarks/east_canteen_hero.glb',
+  // Campus Entities, NPCs, Vehicles & Viaduct Kit (10)
+  campus_shuttle_bus: '/models/entities/campus_shuttle_bus.glb',
+  traffic_car: '/models/entities/traffic_car.glb',
+  bus_stop_ustc: '/models/entities/bus_stop_ustc.glb',
+  signpost_ustc: '/models/entities/signpost_ustc.glb',
+  campus_cat: '/models/entities/campus_cat.glb',
+  professor_npc: '/models/entities/professor_npc.glb',
+  security_guard_npc: '/models/entities/security_guard_npc.glb',
+  trash_bin_recycle: '/models/entities/trash_bin_recycle.glb',
+  flowerbed_anime: '/models/entities/flowerbed_anime.glb',
+  viaduct_pier: '/models/entities/viaduct_pier.glb',
+};
+
+export interface LoadedCampusAssets {
+  campusMap: CampusMapData;
+  floorplans: FloorPlanCollection;
+  teach3Plans: Teach3PlansData;
+  blueRoads: BlueRoadsData;
+  eastAxes: Array<[number, Array<[number, number]>]>;
+  westGrade: WestGradeData;
+  facadeRefs: FacadeRefMap;
+  models: HighPolyModelMap;
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const resolved = assetUrl(url);
+  const res = await fetch(resolved);
+  if (!res.ok) {
+    throw new Error(`Failed to load ${resolved}: ${res.status} ${res.statusText}`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function loadCampusAssets(
+  materials: ToonMaterials,
+  onProgress?: (pct: number, label: string) => void,
+): Promise<LoadedCampusAssets> {
+  onProgress?.(10, '正在加载三校区地图、平面图与 Blender 5.3 高模资产...');
+  const modelLoader = new ModelLoader(materials);
+  const resolvedModels: Record<string, string> = {};
+  for (const [k, u] of Object.entries(HIGH_POLY_MODEL_URLS)) {
+    resolvedModels[k] = assetUrl(u);
+  }
+  const [campusMap, floorplans, teach3Plans, blueRoads, eastAxes, westGrade, facadeRefs, models] =
+    await Promise.all([
+      fetchJson<CampusMapData>('/data/campus_map.json'),
+      fetchJson<FloorPlanCollection>('/data/floorplans.json'),
+      fetchJson<Teach3PlansData>('/data/teach3_plans.json'),
+      fetchJson<BlueRoadsData>('/data/blue_roads.json'),
+      fetchJson<Array<[number, Array<[number, number]>]>>('/data/east_axes.json'),
+      fetchJson<WestGradeData>('/data/west_grade.json'),
+      fetchJson<FacadeRefMap>('/data/facade_refs.json'),
+      modelLoader.loadBatch(resolvedModels),
+    ]);
+  onProgress?.(58, `已加载 ${models.size} 套 Blender 高模，正在初始化 Rapier3D 物理世界...`);
+  return {
+    campusMap,
+    floorplans,
+    teach3Plans,
+    blueRoads,
+    eastAxes,
+    westGrade,
+    facadeRefs,
+    models,
+  };
+}

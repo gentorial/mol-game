@@ -1,0 +1,261 @@
+export type Point2 = [number, number];
+
+export interface BBox2D {
+  minx: number;
+  maxx: number;
+  minz: number;
+  maxz: number;
+  cx: number;
+  cz: number;
+  w: number;
+  d: number;
+}
+
+export interface RawBuilding {
+  id: string;
+  name: string;
+  short?: string;
+  campus?: string;
+  type?: string;
+  polygon?: Point2[];
+  footprint?: Point2[];
+  center?: Point2;
+  meters?: { width: number; depth: number; height: number };
+  floors?: number;
+  height_m?: number;
+  enterable?: boolean;
+  restricted?: boolean;
+  plan?: string | null;
+  door?: string;
+  map_color?: string;
+  source_label?: string;
+}
+
+export interface RawPolygonFeature {
+  id: string;
+  name?: string;
+  type?: string;
+  polygon: Point2[];
+  center?: Point2;
+}
+
+export interface RawLabel {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  campus?: string;
+}
+
+export interface CampusMapData {
+  meta?: {
+    source?: string;
+    image_size?: [number, number];
+    scale_m_per_px?: number;
+    campus_bounds_px?: Record<string, [number, number, number, number]>;
+  };
+  groundRect?: [number, number, number, number];
+  world_size_m?: [number, number];
+  scale_m_per_px?: number;
+  buildings: RawBuilding[];
+  water: RawPolygonFeature[];
+  fields: RawPolygonFeature[];
+  roads: RawPolygonFeature[];
+  lawns: RawPolygonFeature[];
+  plaza: RawPolygonFeature[];
+  labels: RawLabel[];
+}
+
+export interface BuildingInstance {
+  id: string;
+  mapId: string;
+  name: string;
+  short: string;
+  campus: 'east' | 'mid' | 'west';
+  type: string;
+  polygon: Point2[];
+  bbox: BBox2D;
+  center: { x: number; z: number };
+  baseY: number;
+  height: number;
+  floors: number;
+  planKey: string | null;
+  hasInterior: boolean;
+  restricted: boolean;
+  doorDir: 'n' | 's' | 'e' | 'w';
+  doorPoint: { x: number; z: number };
+  doorNormal: { x: number; z: number };
+  mapColor: string;
+}
+
+export interface FloorPlanRoom {
+  id?: string;
+  name?: string;
+  label?: string;
+  kind?: string;
+  polygon?: Point2[];
+  rect?: [number, number, number, number];
+  center?: Point2;
+}
+
+export interface FloorPlanLevel {
+  level: number;
+  label: string;
+  frame?: [number, number, number, number];
+  outline?: Point2[];
+  corridors?: Point2[][];
+  rooms?: FloorPlanRoom[];
+  courts?: Point2[][];
+  stairs?: Array<{ x: number; y: number; w?: number; h?: number } | Point2[]>;
+  entry?: { x: number; y: number; side?: string };
+}
+
+export interface FloorPlanBuilding {
+  name: string;
+  floors: FloorPlanLevel[];
+}
+
+export interface FloorPlanCollection {
+  plans: Record<string, FloorPlanBuilding>;
+}
+
+export interface Teach3Room {
+  id?: string;
+  name?: string;
+  poly?: Point2[];
+  polygon?: Point2[];
+  pts?: Point2[];
+  kind?: string;
+  label?: string;
+}
+
+export interface Teach3Floor {
+  level?: number;
+  floor?: number;
+  outer: Point2[];
+  rooms?: Teach3Room[];
+  corridors?: Point2[][];
+  stairs?: Point2[][];
+  holes?: Point2[][];
+}
+
+export interface Teach3PlansData {
+  AB: Teach3Floor[];
+  C: Teach3Floor[];
+  A: Point2[];
+  B: Point2[];
+  stairs?: Record<string, unknown>;
+}
+
+export interface WestGradeData {
+  i: number;
+  j: number;
+  w: number;
+  h: number;
+  cm: string;
+}
+
+export interface BlueRoadsData {
+  version?: number;
+  imageSize?: [number, number];
+  loops: Point2[][];
+}
+
+export interface FacadeRefEntry {
+  id: string;
+  scene: string;
+  name: string;
+  code: string;
+  category: string;
+  features: string[];
+  notes: string[];
+}
+
+export type FacadeRefMap = Record<string, FacadeRefEntry>;
+
+export interface TeleportLocation {
+  id: string;
+  label: string;
+  campus: 'west' | 'mid' | 'east';
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  note?: string;
+}
+
+export interface ContextPrompt {
+  key: 'E' | 'Q';
+  label: string;
+  accent?: string;
+}
+
+export interface QuestHudInfo {
+  active: boolean;
+  levelIndex: number;
+  totalLevels: number;
+  title: string;
+  courseName: string;
+  subtitle: string;
+  targetLabel: string;
+  targetX: number;
+  targetZ: number;
+  distanceM: number;
+  inArrivalZone: boolean;
+  sunsetWarning: boolean;
+}
+
+export interface ActiveBuffsHud {
+  vehicle: 'none' | 'bike' | 'ebike';
+  emLevitate: boolean;
+  emField: boolean;
+  firewall: boolean;
+  chemMode: 'heat' | 'freeze';
+  coffeeBoostSec: number;
+  bioSlowSec: number;
+  mathAxisActive: boolean;
+  laCubeActive: boolean;
+}
+
+export type ScreenPhase = 'title' | 'playing' | 'level_clear' | 'semester_victory' | 'failed';
+
+export interface HudSnapshot {
+  phase: ScreenPhase;
+  mode: 'campaign' | 'freeroam';
+  fps: number;
+  drawCalls: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  campus: string;
+  locationLabel: string;
+  floorLabel: string;
+  flyMode: boolean;
+  wireDebug: boolean;
+  postProcess: boolean;
+  pointerLocked: boolean;
+  timeMinutes: number;
+  sunPhase: string;
+  stamina: number;
+  maxStamina: number;
+  weightedGpa: number;
+  playerName: string;
+  playerDeptId: string;
+  subjectGpas: Record<string, number>;
+  subjectProgress: Record<string, number>;
+  activeBookId: string;
+  cooldowns: Record<string, number>;
+  buffs: ActiveBuffsHud;
+  quest: QuestHudInfo | null;
+  prompt: ContextPrompt | null;
+  worshipPrompt: ContextPrompt | null;
+  hitFlash: number;
+  defeatedCount: number;
+  defeatedBossIds: string[];
+  rigidBodyCount: number;
+  membraneCount: number;
+  buildingCount: number;
+  interiorCount: number;
+  nearestBoss: { name: string; gpa: number; hpRatio: number; sizeRatio: number; defeated: boolean } | null;
+}

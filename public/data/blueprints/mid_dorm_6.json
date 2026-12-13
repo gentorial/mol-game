@@ -1,0 +1,42 @@
+{
+  "id": "mid_dorm6",
+  "name": "中区学生公寓6#（中区六号楼）",
+  "source": "docs/references/mid_dorm_6_11f_plan.jpg (科住物业·中区六号楼十一层消防疏散示意图)",
+  "orientation": "north_up",
+  "floors": 11,
+  "floorHeightM": 3.1,
+  "corridorWidthM": 2.4,
+  "barDepthM": 14.0,
+  "northBaysWestToEast": [
+    { "kind": "stair_west", "label": "西步行梯", "weight": 1.1 },
+    { "kind": "elevator_lobby", "label": "双电梯厅", "weight": 1.5 },
+    { "kind": "utility", "label": "网络间", "weight": 0.65 },
+    { "kind": "dorm", "suffix": 14, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 15, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 16, "weight": 1.0 },
+    { "kind": "restroom", "label": "卫生间", "weight": 0.95 },
+    { "kind": "washroom", "label": "洗漱间", "weight": 1.0 },
+    { "kind": "shower", "label": "淋浴间", "weight": 0.85 },
+    { "kind": "utility", "label": "管道间", "weight": 0.65 },
+    { "kind": "dorm", "suffix": 17, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 18, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 19, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 20, "weight": 1.0 },
+    { "kind": "stair_east", "label": "东步行梯", "weight": 1.1 }
+  ],
+  "southBaysWestToEast": [
+    { "kind": "dorm", "suffix": 13, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 12, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 11, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 10, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 9, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 8, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 7, "weight": 1.18 },
+    { "kind": "dorm", "suffix": 6, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 5, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 4, "weight": 1.0 },
+    { "kind": "dorm", "suffix": 3, "weight": 1.0 },
+    { "kind": "study", "label": "自习室", "weight": 1.08 },
+    { "kind": "utility", "label": "配电房", "weight": 0.82 }
+  ]
+}

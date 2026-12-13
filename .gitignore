@@ -1,0 +1,28 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+release/
+coverage/
+.vite/
+
+# Generated Mobile Native Projects (built cleanly in CI / via Capacitor)
+android/
+ios/
+
+# Legacy Reference Drafts & Local Scratch
+legacy/
+*.log
+npm-debug.log*
+.env
+.env.*
+
+# Blender Autosaves & Python Bytecode
+*.blend1
+*.blend2
+__pycache__/
+*.pyc
+
+# OS Artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
