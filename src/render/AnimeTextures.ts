@@ -11,7 +11,10 @@ export type AnimeTextureKey =
   | 'animeGrass'
   | 'warmWood'
   | 'roofSlate'
-  | 'animeWindow';
+  | 'animeWindow'
+  | 'interiorTileFloor'
+  | 'interiorWainscotWall'
+  | 'interiorCeilingGrid';
 
 /**
  * High-Resolution Seamless Anime Procedural Texture Factory.
@@ -270,6 +273,90 @@ export class AnimeTextures {
       // Subtle interior curtain/ceiling hint at top
       ctx.fillStyle = 'rgba(42, 62, 82, 0.18)';
       ctx.fillRect(0, 0, size, 64);
+    } else if (key === 'interiorTileFloor') {
+      // Bright polished 600x600mm warm cream-grey USTC dorm ceramic floor tiles!
+      ctx.fillStyle = '#e7e4dc';
+      ctx.fillRect(0, 0, size, size);
+      const step = 128;
+      for (let y = 0; y < size; y += step) {
+        for (let x = 0; x < size; x += step) {
+          const v = (rand() - 0.5) * 10;
+          ctx.fillStyle = `rgb(${Math.round(234 + v)}, ${Math.round(230 + v)}, ${Math.round(221 + v)})`;
+          ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+          // Subtle diagonal ceramic gloss highlight
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.beginPath();
+          ctx.moveTo(x + 8, y + 8);
+          ctx.lineTo(x + step * 0.65, y + 8);
+          ctx.lineTo(x + 8, y + step * 0.65);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.strokeStyle = 'rgba(130, 126, 118, 0.34)';
+      ctx.lineWidth = 3;
+      for (let k = 0; k <= size; k += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, k);
+        ctx.lineTo(size, k);
+        ctx.moveTo(k, 0);
+        ctx.lineTo(k, size);
+        ctx.stroke();
+      }
+    } else if (key === 'interiorWainscotWall') {
+      // Authentic USTC Mid Dorm 6 corridor wall: bright cream upper paint + warm ivory tiled wainscot (matching user's real photo!) + dark baseboard!
+      ctx.fillStyle = '#f6f3eb';
+      ctx.fillRect(0, 0, size, size);
+      // Lower wainscot ceramic tile band (bottom 45% of wall height)
+      const wainY = Math.round(size * 0.54);
+      ctx.fillStyle = '#ece3d3';
+      ctx.fillRect(0, wainY, size, size - wainY);
+      const tileW = 64;
+      const tileH = 44;
+      for (let y = wainY; y < size; y += tileH) {
+        for (let x = 0; x < size; x += tileW) {
+          const v = (rand() - 0.5) * 8;
+          ctx.fillStyle = `rgb(${Math.round(237 + v)}, ${Math.round(228 + v)}, ${Math.round(211 + v)})`;
+          ctx.fillRect(x + 1.5, y + 1.5, tileW - 3, tileH - 3);
+        }
+      }
+      ctx.strokeStyle = 'rgba(155, 142, 124, 0.32)';
+      ctx.lineWidth = 2;
+      for (let y = wainY; y <= size; y += tileH) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(size, y);
+        ctx.stroke();
+      }
+      for (let x = 0; x <= size; x += tileW) {
+        ctx.beginPath();
+        ctx.moveTo(x, wainY);
+        ctx.lineTo(x, size);
+        ctx.stroke();
+      }
+      // Crisp horizontal chair-rail molding separating upper paint & lower ceramic tiles
+      ctx.fillStyle = '#c2b49d';
+      ctx.fillRect(0, wainY - 8, size, 10);
+      ctx.fillStyle = '#7e766b';
+      ctx.fillRect(0, wainY + 2, size, 3);
+      // Dark ceramic floor baseboard at very bottom
+      ctx.fillStyle = '#5c626b';
+      ctx.fillRect(0, size - 24, size, 24);
+    } else if (key === 'interiorCeilingGrid') {
+      // Clean bright white 600x600mm suspended ceiling grid (eliminates dark brown slab ceiling!)
+      ctx.fillStyle = '#f7f8fb';
+      ctx.fillRect(0, 0, size, size);
+      const step = 128;
+      ctx.strokeStyle = 'rgba(165, 174, 188, 0.42)';
+      ctx.lineWidth = 4;
+      for (let k = 0; k <= size; k += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, k);
+        ctx.lineTo(size, k);
+        ctx.moveTo(k, 0);
+        ctx.lineTo(k, size);
+        ctx.stroke();
+      }
     }
 
     return cv;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BuildingInstance, Point2, TeleportLocation } from '@/types/world';
+import type { BuildingInstance, CampusMapData, Point2, TeleportLocation } from '@/types/world';
 import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
@@ -26,13 +26,13 @@ export function buildNatureLandmarks(
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  campusMeta?: CampusMapData['meta'],
 ): BuiltNatureLandmarks {
   const group = new THREE.Group();
   group.name = 'ustc-nature-landmarks';
 
-  // 1. Yexi Lake Island High-Poly Octagonal Upturned-Eave Pavilion (也西湖湖心岛·一心亭)
-  const ix = -316 * K_SCALE;
-  const iz = -108 * K_SCALE;
+  // 1. Yexi Lake Island High-Poly Octagonal Upturned-Eave Pavilion (也西湖湖心岛·一心亭 at real OSM island center!)
+  const [ix, iz] = campusMeta?.yexi_island_center ?? [-316 * K_SCALE, -108 * K_SCALE];
   const iy = terrain.heightAt(ix, iz);
   const pavModel = models?.get('yexi_pavilion');
   if (pavModel) {
@@ -55,31 +55,39 @@ export function buildNatureLandmarks(
   }
 
   // 1b. Yexi Lake SE Shore Wisteria Pergola (紫藤长廊) + SW Shore Tensile Membrane Stage (白色张拉膜舞台篷)
+  const isClearShore = (x: number, z: number) =>
+    !waterPolys.some((w) => polyContains(w.polygon, x, z)) &&
+    !buildings.some((b) => polyContains(b.polygon, x, z));
   const pergolaModel = models?.get('yexi_pergola');
   if (pergolaModel) {
-    const px = ix + 48;
-    const pz = iz + 26;
-    const perg = pergolaModel.clone(true);
-    perg.position.set(px, terrain.heightAt(px, pz) - 0.05, pz);
-    perg.rotation.y = 0.35;
-    group.add(perg);
+    const px = ix + 64;
+    const pz = iz + 32;
+    if (isClearShore(px, pz)) {
+      const perg = pergolaModel.clone(true);
+      perg.position.set(px, terrain.heightAt(px, pz) - 0.05, pz);
+      perg.rotation.y = 0.35;
+      group.add(perg);
+    }
   }
   const stageModel = models?.get('yexi_stage_canopy');
   if (stageModel) {
-    const sx = ix - 44;
+    const sx = ix - 68;
     const sz = iz + 28;
-    const stage = stageModel.clone(true);
-    stage.position.set(sx, terrain.heightAt(sx, sz) - 0.05, sz);
-    stage.rotation.y = -0.45;
-    group.add(stage);
+    if (isClearShore(sx, sz)) {
+      const stage = stageModel.clone(true);
+      stage.position.set(sx, terrain.heightAt(sx, sz) - 0.05, sz);
+      stage.rotation.y = -0.45;
+      group.add(stage);
+    }
   }
 
   // 2. Collect all Metasequoia (水杉) positions across the 3 iconic USTC groves
   const firs: Array<{ x: number; y: number; z: number; h: number }> = [];
 
-  // 2a. Yexi Lake ring (10 tall waterfront Metasequoias neatly anchored on island bank)
-  const rx = 16 * K_SCALE;
-  const rz = 11 * K_SCALE;
+  // 2a. Yexi Lake ring (10 tall waterfront Metasequoias neatly anchored on real OSM island perimeter)
+  const ibb = campusMeta?.yexi_island_poly ? polyBBox(campusMeta.yexi_island_poly) : null;
+  const rx = ibb ? Math.max(12, ibb.w * 0.44) : 16 * K_SCALE;
+  const rz = ibb ? Math.max(10, ibb.d * 0.44) : 11 * K_SCALE;
   for (let i = 0; i < 10; i++) {
     const ang = (i * Math.PI * 2) / 10 + 0.25;
     const rad = 0.88 + 0.08 * Math.sin(i * 2.3);

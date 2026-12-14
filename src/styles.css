@@ -699,6 +699,148 @@ body,
   transition: width 0.12s ease;
 }
 
+/* Live 3D Elevator COP Panel & Ride Status */
+.elev-ride-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 16px;
+  background: rgba(20, 26, 36, 0.92);
+  border: 2px solid #9aa8ba;
+  border-radius: 12px;
+  color: #f4f7fb;
+  font-size: 13px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+}
+
+.elev-led-num {
+  font-family: 'Consolas', monospace;
+  font-size: 16px;
+  font-weight: 900;
+  color: #ff9f3f;
+  background: #0d1118;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1.5px solid #445063;
+}
+
+.elev-cop-modal {
+  width: min(330px, 90vw);
+  background: linear-gradient(160deg, #323c4a 0%, #1f2632 100%);
+  border: 3px solid #b8c4d2;
+  border-radius: 18px;
+  padding: 18px;
+  color: #f4f7fb;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.elev-cop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #cbd5e1;
+  margin-bottom: 12px;
+}
+
+.elev-cop-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1.5px solid #64748b;
+  background: #273140;
+  color: #fff;
+  cursor: pointer;
+}
+
+.elev-cop-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #0b0f15;
+  border: 2px solid #475569;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.elev-cop-arrow {
+  font-size: 20px;
+  color: #ff9f3f;
+}
+
+.elev-cop-screen strong {
+  font-family: 'Consolas', monospace;
+  font-size: 32px;
+  font-weight: 900;
+  color: #ff9f3f;
+  letter-spacing: 2px;
+}
+
+.elev-cop-screen small {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.elev-cop-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.elev-floor-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid #64748b;
+  border-radius: 12px;
+  color: #f8fafc;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.1s ease, border-color 0.1s ease, background 0.1s ease;
+}
+
+.elev-floor-btn:hover:not(:disabled) {
+  border-color: #ffaa44;
+  background: rgba(255, 170, 68, 0.16);
+  transform: translateY(-1px);
+}
+
+.elev-floor-btn.current {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.elev-btn-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, #e2e8f0, #94a3b8);
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #f8fafc;
+  box-shadow: 0 0 8px rgba(255, 180, 70, 0.45);
+  flex-shrink: 0;
+}
+
+.elev-btn-meta strong {
+  display: block;
+  font-size: 15px;
+}
+
+.elev-btn-meta small {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
 /* Top-Right: Minimalist Game Toolbar */
 .rpg-top-right {
   position: fixed;

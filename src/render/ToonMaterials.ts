@@ -104,6 +104,9 @@ export class ToonMaterials {
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1,
     });
+    if (texKey === 'interiorWainscotWall') {
+      mat.userData.floorRelativeV = true;
+    }
     this.toonCache.set(key, mat);
     return mat;
   }

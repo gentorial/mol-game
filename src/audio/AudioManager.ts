@@ -116,6 +116,17 @@ export class AudioManager {
     this.tone(680, 0.06, 'sine', 0.12, 0, 820);
   }
 
+  playElevatorDing(): void {
+    // Classic crisp campus/anime two-tone elevator arrival chime (G5 -> E5)
+    this.tone(783.99, 0.36, 'triangle', 0.28, 0);
+    this.tone(659.25, 0.55, 'triangle', 0.26, 0.22);
+  }
+
+  playElevatorDoor(): void {
+    // Subtle smooth mechanical door slide hum
+    this.tone(190, 0.42, 'sine', 0.09, 0, 240);
+  }
+
   dispose(): void {
     this.ctx?.close().catch(() => {});
     this.ctx = null;

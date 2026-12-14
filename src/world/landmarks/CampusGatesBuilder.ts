@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Point2, TeleportLocation } from '@/types/world';
+import type { CampusMapData, Point2, TeleportLocation } from '@/types/world';
 import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
@@ -41,6 +41,7 @@ export function buildAllCampusGates(
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  campusMeta?: CampusMapData['meta'],
 ): BuiltCampusGates {
   const root = new THREE.Group();
   root.name = 'ustc-all-campus-gates';
@@ -51,9 +52,29 @@ export function buildAllCampusGates(
   const darkCol = 0x5c6470;
   const roseCol = 0xa95b50;
 
-  for (const def of ACTIVE_GATES) {
-    const gx = worldX(def.px);
-    const gz = worldZ(def.py);
+  const resolvedGates =
+    campusMeta?.gates && campusMeta.gates.length > 0
+      ? campusMeta.gates.map((gt) => ({
+          id: gt.id,
+          name: gt.name,
+          campus: gt.campus,
+          wx: gt.pos[0],
+          wz: gt.pos[1],
+          angle: gt.angle,
+        }))
+      : ACTIVE_GATES.map((def) => ({
+          id: def.id,
+          name: def.name,
+          campus: def.campus,
+          wx: worldX(def.px),
+          wz: worldZ(def.py),
+          angle: def.angle,
+        }));
+
+  for (const def of resolvedGates) {
+    // Seat West Campus North Gate right on its true OSM monument-wall centerline between the twin lanes of 济慈路!
+    const gx = def.id === 'west_north' ? -557.5 : def.wx;
+    const gz = def.id === 'west_north' ? -450.6 : def.wz;
     const C = Math.cos(def.angle);
     const S = Math.sin(def.angle);
     const coord = (a: number, b: number): [number, number] => [gx + C * a + S * b, gz - S * a + C * b];
@@ -65,6 +86,7 @@ export function buildAllCampusGates(
     g.rotation.y = def.angle;
     root.add(g);
 
+    const gateDatumY = ground(0, 0);
     const addBox = (
       a: number,
       b: number,
@@ -75,9 +97,11 @@ export function buildAllCampusGates(
       color: number,
       collide = true,
       isGlass = false,
+      lockToDatum = false,
     ) => {
-      const gy = ground(a, b);
-      const y0 = gy + lo;
+      const gy = lockToDatum ? gateDatumY : ground(a, b);
+      // Extend ground-resting pieces (-1.4m) into sloped ground so ZERO floating gap ever appears!
+      const y0 = lo <= 0.05 ? Math.min(gy, ground(a, b)) + Math.min(lo, -1.2) : gy + lo;
       const y1 = gy + hi;
       const h = Math.max(0.08, y1 - y0);
       const mesh = new THREE.Mesh(
@@ -144,12 +168,12 @@ export function buildAllCampusGates(
     };
 
     if (def.id === 'east_west') {
-      // Iconic East Campus Jinzhai Road West Main Gate (13m clear arch + crimson fascia!)
+      // Iconic East Campus Jinzhai Road West Main Gate (13m clear arch + crimson fascia, locked to shared level datum!)
       const opening = 13;
       const side = 4.4;
-      for (const s of [-1, 1]) addBox(s * (opening + side) * 0.5, 0, side, 4.2, 0, 9.5, stoneCol);
-      addBox(0, 0, opening, 4.2, 5.85, 9.5, stoneCol);
-      addBox(0, -0.3, opening - 0.15, 3.5, 5.58, 5.85, roseCol);
+      for (const s of [-1, 1]) addBox(s * (opening + side) * 0.5, 0, side, 4.2, -1.2, 9.5, stoneCol, true, false, true);
+      addBox(0, 0, opening, 4.2, 5.85, 9.5, stoneCol, true, false, true);
+      addBox(0, -0.3, opening - 0.15, 3.5, 5.58, 5.85, roseCol, true, false, true);
       addSign(0, -2.14, 7.6, 15, 2.25, '中国科学技术大学');
       const [tx, tz] = coord(0, -16);
       teleports.push({
@@ -181,51 +205,34 @@ export function buildAllCampusGates(
       addBox(5.9, 0, 0.95, 1.45, 0, 3.1, 0xdec8a2);
       addSign(-5.0, -0.83, 1.85, 0.82, 2.9, '中国科学技术大学', true);
     } else if (def.id === 'west_north') {
-      // Iconic West Campus North Gate (15.6m burgundy stone portal + terrain-conforming asphalt driveway + stone lions!)
-      const driveGeo = new THREE.PlaneGeometry(26.0, 26.0, 6, 8);
-      driveGeo.rotateX(-Math.PI / 2);
-      const dPos = driveGeo.attributes.position;
-      for (let i = 0; i < dPos.count; i++) {
-        const lx = dPos.getX(i);
-        const lz = dPos.getZ(i);
-        dPos.setY(i, ground(lx, lz) + 0.08);
-      }
-      driveGeo.computeVertexNormals();
-      const driveway = new THREE.Mesh(
-        driveGeo,
-        materials.getTexturedToon('asphaltRoad', 4, 4, 0x7a808a, { doubleSide: true }),
-      );
-      driveway.receiveShadow = true;
-      g.add(driveway);
-
-      // Deepened portal base (-1.2m into sloped ground) so zero shadow gap appears on any terrain grade
-      addBox(0, 0, 15.6, 1.55, -1.2, 3.85, 0x8b584f);
-      addSign(0, -0.82, 2.1, 14.4, 1.76, '中国科学技术大学');
+      // Iconic West Campus North Gate (15.0m burgundy stone monument wall + twin stone lions + 3 flagpoles)
+      // Positioned cleanly on its real OSM center island between the twin lanes of 济慈路 (NO colliding cabin or 4F block!)
+      addBox(0, 0, 15.0, 1.55, -1.2, 3.85, 0x8b584f);
+      addSign(0, -0.82, 2.1, 13.8, 1.72, '中国科学技术大学');
       const lionModel = models?.get('stone_lion');
       for (const s of [-1, 1]) {
-        const ly = ground(s * 8.8, 0);
+        const ly = ground(s * 8.4, 0);
         // Raised granite base pad anchoring each stone lion cleanly above terrain
-        const pad = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.3, 2.3), materials.getToon(stoneCol));
-        pad.position.set(s * 8.8, ly - 0.48, 0);
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.3, 2.2), materials.getToon(stoneCol));
+        pad.position.set(s * 8.4, ly - 0.48, 0);
         materials.addOutline(pad, 26);
         g.add(pad);
         if (lionModel) {
           const lion = lionModel.clone(true);
-          lion.position.set(s * 8.8, ly + 0.16, 0);
+          lion.position.set(s * 8.4, ly + 0.16, 0);
           g.add(lion);
         } else {
-          addBox(s * 8.8, 0, 1.4, 1.55, 0, 0.95, stoneCol);
+          addBox(s * 8.4, 0, 1.4, 1.55, 0, 0.95, stoneCol);
           const lion = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), materials.getToon(stoneCol));
           lion.scale.set(0.85, 1.25, 1.1);
-          lion.position.set(s * 8.8, ly + 1.58, 0);
+          lion.position.set(s * 8.4, ly + 1.58, 0);
           materials.addOutline(lion, 28);
           g.add(lion);
         }
         addBox(s * 1.6, 2.2, 0.14, 0.14, -0.5, 7.6, greyCol, false);
       }
       addBox(0, 2.2, 0.14, 0.14, -0.5, 8.2, greyCol, false);
-      addCabin(-18, 0);
-      const [tx, tz] = coord(0, -15);
+      const [tx, tz] = coord(0, -18);
       teleports.push({
         id: 'gate_west_north',
         label: '西区黄山路北门',
@@ -243,8 +250,8 @@ export function buildAllCampusGates(
     }
   }
 
-  // Historic Old North Gate (老北门) on Yuquan North Road (EAST_AXES[21], 32m south + 4+4 sakura!)
-  const oldGateTp = buildPreciseOldNorthGate(root, eastAxes, terrain, materials, physics, models);
+  // Historic Old North Gate (老北门) on real OSM Yuquan North Road (596, -413) + 4+4 sakura!
+  const oldGateTp = buildPreciseOldNorthGate(root, eastAxes, terrain, materials, physics, models, campusMeta);
   if (oldGateTp) teleports.push(oldGateTp);
 
   return { group: root, teleports };
@@ -257,14 +264,21 @@ function buildPreciseOldNorthGate(
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  campusMeta?: CampusMapData['meta'],
 ): TeleportLocation | null {
+  const oldGatePos = campusMeta?.old_north_gate?.pos;
   const axisEntry = eastAxes[21];
-  const rawAxis: Point2[] = axisEntry?.[1]
-    ? axisEntry[1].slice().reverse().map(([u, v]) => [worldX(u), worldZ(v)])
-    : [
-        [worldX(1270), worldZ(385)],
-        [worldX(1270), worldZ(475)],
-      ];
+  const rawAxis: Point2[] = oldGatePos
+    ? [
+        [oldGatePos[0], oldGatePos[1] - 32],
+        [oldGatePos[0], oldGatePos[1] + 95],
+      ]
+    : axisEntry?.[1]
+      ? axisEntry[1].slice().reverse().map(([u, v]) => [worldX(u), worldZ(v)])
+      : [
+          [worldX(1270), worldZ(385)],
+          [worldX(1270), worldZ(475)],
+        ];
 
   const roadW = axisEntry?.[0] ?? 7.2;
   const ss = [0];

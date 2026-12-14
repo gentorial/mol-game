@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import type { BuildingInstance, Point2, TeleportLocation } from '@/types/world';
+import type { BuildingInstance, OsmRoadsData, Point2, TeleportLocation } from '@/types/world';
 import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { ModelLoader } from '@/render/ModelLoader';
-import { K_SCALE, polyBBox, polyContains, transformPolygon } from '@/world/CoordinateSystem';
+import { K_SCALE, polyBBox, polyClosestOnBoundary, transformPolygon } from '@/world/CoordinateSystem';
+import { createPitchedRoofGeometry, createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 /**
  * Buildings that receive fully bespoke, vr.shouxi360.com & map.ustc.edu.cn-verified architectural models
@@ -14,13 +15,13 @@ import { K_SCALE, polyBBox, polyContains, transformPolygon } from '@/world/Coord
 export const SIGNATURE_CUSTOM_IDS = new Set<string>([
   'east_water_report_hall',
   'east_library',
+  'east_old_library',
   'east_great_hall',
   'east_history_museum',
   'east_admin218',
   'east_teach_admin',
   'east_management_science',
   'east_material_science_b',
-  'skl_microscale',
   'east_canteen',
   'west_library',
   'west_student_center',
@@ -36,7 +37,26 @@ export const SIGNATURE_CUSTOM_IDS = new Set<string>([
   'mid_dorm3',
   'mid_dorm4',
   'mid_dorm5',
+  'mid_osm_1135310372_268',
+  'mid_osm_1135842423_320',
+  'west_osm_259958053_30',
+  'east_osm_298813543_157',
 ]);
+
+export function isInstancedEastDormHero(b: BuildingInstance): boolean {
+  if (b.campus !== 'east' || b.type !== 'dorm') return false;
+  if (b.hasInterior || SIGNATURE_CUSTOM_IDS.has(b.id) || SIGNATURE_CUSTOM_IDS.has(b.mapId)) return false;
+  if (b.bbox.w < 28 || b.bbox.w > 86 || b.bbox.d < 9.5 || b.bbox.d > 26.5) return false;
+  if (b.bbox.w < b.bbox.d * 1.45) return false;
+  let area = 0;
+  for (let i = 0; i < b.polygon.length; i++) {
+    const [x1, z1] = b.polygon[i];
+    const [x2, z2] = b.polygon[(i + 1) % b.polygon.length];
+    area += x1 * z2 - x2 * z1;
+  }
+  const fill = Math.abs(area) * 0.5 / (b.bbox.w * b.bbox.d || 1);
+  return fill >= 0.60;
+}
 
 export interface BuiltSignatureLandmarks {
   group: THREE.Group;
@@ -62,6 +82,7 @@ export function buildSignatureLandmarks(
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  osmRoads?: OsmRoadsData,
 ): BuiltSignatureLandmarks {
   const root = new THREE.Group();
   root.name = 'ustc-signature-landmarks';
@@ -84,7 +105,7 @@ export function buildSignatureLandmarks(
   // 3. 西区严济慈广场（教三前高模严济慈铜像 + 花岗岩水池与太湖石 + 高模自行车/电动车/长椅/路灯！）
   const t3a = findB('teach3a');
   if (t3a) {
-    buildYanjiciPlaza(root, t3a, terrain, materials, physics, models);
+    buildYanjiciPlaza(root, t3a, terrain, materials, physics, models, osmRoads);
   }
 
   // 4. 西区第二批实景高模：国家同步辐射实验室（环大厅+烟囱）+ 生命科学楼 + 西区食堂群 + 电一/力一楼实景细化
@@ -115,14 +136,14 @@ export function buildSignatureLandmarks(
   }
   const swimHall = findB('swim');
   if (swimHall) {
-    buildMidSwimHall(root, swimHall, materials, physics);
+    buildMidSwimHall(root, swimHall, materials, physics, models);
   }
   const gymHall = findB('gym');
   if (gymHall) {
     buildMidGymWingRoof(root, gymHall, materials, models);
-    // Open avenue plaza cleanly WEST of Gym & Training Hall (ZERO building/tree obstruction!)
-    const gymTpX = gymHall.bbox.minx - 36;
-    const gymTpZ = gymHall.center.z + 14;
+    // Wide open sunlit plaza cleanly SOUTH of Mid Training Hall, Mid Gym & Mid Swim Hall (ZERO canopy obstruction!)
+    const gymTpX = 46.0;
+    const gymTpZ = -52.0;
     teleports.push({
       id: 'mid_sports_complex',
       label: '中区综合体育中心（高模曲顶+32肋穹顶）',
@@ -130,24 +151,28 @@ export function buildSignatureLandmarks(
       x: gymTpX,
       y: terrain.heightAt(gymTpX, gymTpZ) + 0.25,
       z: gymTpZ,
-      yaw: -Math.PI * 0.42,
+      yaw: 0,
       note: 'Blender高模：四瓣双曲抛物面陶红体育馆顶 + 32肋深灰放射穹顶训练馆 + 陶红框游泳馆',
     });
   }
 
-  // 6. 中区学生公寓 1#-5# 双色质感外观 + 创寰宇学府空中连廊 + 屋顶太阳能阵列
-  buildMidDormsAndConnectors(root, buildings, terrain, materials, physics);
+  // 6. 中区学生公寓 1#-5# Blender 5.3高模双色主楼 + 鹅黄弧拱裙房连翼 + 屋顶太阳能阵列
+  buildMidDormsAndConnectors(root, buildings, terrain, materials, physics, models);
 
-  // 7. 东区水上报告厅 (Lakeside Lecture Hall on white concrete pilotis stilts!)
+  // 7. 东区水上报告厅 (Blender 5.3 Hero GLB on white concrete pilotis over water!)
   const waterHall = findB('east_water_report_hall');
   if (waterHall) {
-    teleports.push(buildWaterReportHall(root, waterHall, terrain, materials, physics));
+    teleports.push(buildWaterReportHall(root, waterHall, terrain, materials, physics, models));
   }
 
-  // 8. 东区图书馆 (Terracotta + thick off-white piers + monumental 2F staircase portal)
+  // 8. 东区图书馆 & 东区老图书馆 (Blender 5.3 High-Poly Hero GLBs!)
   const eastLib = findB('east_library');
   if (eastLib) {
-    teleports.push(buildEastLibrary(root, eastLib, terrain, materials, physics));
+    teleports.push(buildEastLibrary(root, eastLib, terrain, materials, physics, models));
+  }
+  const eastOldLib = findB('east_old_library');
+  if (eastOldLib) {
+    buildEastOldLibrary(root, eastOldLib, materials, physics, models);
   }
 
   // 9. 东区大礼堂 D331 + 校史馆/老行政楼 + 16F 教学行政/管理科学双塔 + 物质科学教研楼B(仅外观) + 东区食堂 + 东区宿舍红瓦坡顶
@@ -259,6 +284,7 @@ function buildWaterReportHall(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
+  models?: HighPolyModelMap,
 ): TeleportLocation {
   const g = new THREE.Group();
   g.name = 'signature-water-report-hall';
@@ -266,6 +292,29 @@ function buildWaterReportHall(
   const w = Math.max(20, bb.w);
   const d = Math.max(16, bb.d);
   const baseY = b.baseY;
+
+  const hero = models?.get('east_water_hall_hero');
+  if (hero) {
+    const inst = hero.clone(true);
+    inst.position.set(bb.cx, baseY, bb.cz);
+    inst.scale.set(w / 32.0, 1.04, d / 28.1);
+    g.add(inst);
+    physics.addBoxCollider(bb.cx, baseY + 5.2, bb.cz, w * 0.48, 5.2, d * 0.48);
+    root.add(g);
+    const tpX = bb.minx - 16;
+    const tpZ = bb.cz - 4;
+    return {
+      id: 'east_water_report_hall_tp',
+      label: '东区水上报告厅（Blender高模架空玻璃亭）',
+      campus: 'east',
+      x: tpX,
+      y: terrain.heightAt(tpX, tpZ) + 0.25,
+      z: tpZ,
+      yaw: -Math.PI * 0.5,
+      note: 'Blender 5.3高模：纯白圆柱架空水面 + 环廊栏杆 + 落地窗 + 木栈引桥',
+    };
+  }
+
   const white = 0xf7f9fb;
   const railDark = 0x2f3640;
 
@@ -338,43 +387,58 @@ function buildEastLibrary(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
+  models?: HighPolyModelMap,
 ): TeleportLocation {
   const g = new THREE.Group();
   g.name = 'signature-east-library';
   const bb = b.bbox;
   const baseY = b.baseY;
   const totalH = Math.max(21, b.height);
+
+  const hero = models?.get('east_library_hero');
+  if (hero) {
+    const inst = hero.clone(true);
+    inst.position.set(bb.cx, baseY, bb.cz);
+    inst.scale.set(bb.w / 116.0, totalH / 24.68, bb.d / 36.1);
+    g.add(inst);
+    physics.addBoxCollider(bb.cx, baseY + totalH * 0.5, bb.cz, bb.w * 0.48, totalH * 0.5, bb.d * 0.48);
+    root.add(g);
+    const tpX = bb.cx;
+    const tpZ = bb.maxz + 20;
+    return {
+      id: 'east_library_tp',
+      label: '东区图书馆（Blender高模+2F室外大台阶）',
+      campus: 'east',
+      x: tpX,
+      y: terrain.heightAt(tpX, tpZ) + 0.2,
+      z: tpZ,
+      yaw: 0,
+      note: 'Blender 5.3高模：陶红白柱立面 + 14级室外礼仪台阶 + 屋顶阅览采光亭',
+    };
+  }
+
   const stoneWhite = 0xeee8dc;
 
-  // Main stepped terracotta & white-pier body preserving exact footprint
-  const shape = new THREE.Shape();
-  b.polygon.forEach(([x, z], i) => (i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: totalH + 4, bevelEnabled: false });
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, baseY - 4, 0);
-  const mainMesh = new THREE.Mesh(geo, materials.getTexturedToon('terracottaBrick', 0.14, 0.14, 0xffebe0));
+  // Main stepped terracotta & white-pier body preserving exact footprint with 100% SOLID ROOF!
+  const geo = createSolidPrismGeometry(b.polygon, baseY - 4, baseY + totalH, { uvScale: 0.14 });
+  const mainMesh = new THREE.Mesh(geo, materials.getTexturedToon('terracottaBrick', 1, 1, 0xffebe0));
   mainMesh.castShadow = true;
   mainMesh.receiveShadow = true;
   materials.addOutline(mainMesh, 26);
   g.add(mainMesh);
 
-  // Off-white horizontal fascia bands & vertical piers across front & sides
-  const floors = 5;
-  for (let f = 1; f <= floors; f++) {
-    const fy = baseY + (f * totalH) / floors;
-    addOutlinedBox(g, bb.cx, fy, bb.cz, bb.w + 0.5, 0.45, bb.d + 0.5, stoneWhite, materials);
-  }
-  const pierCount = Math.max(4, Math.floor(bb.w / 8));
-  for (let i = 0; i <= pierCount; i++) {
-    const px = bb.minx + (i * bb.w) / pierCount;
-    addOutlinedBox(g, px, baseY + totalH * 0.5, bb.maxz + 0.15, 0.85, totalH, 0.75, stoneWhite, materials);
-    addOutlinedBox(g, px, baseY + totalH * 0.5, bb.minz - 0.15, 0.85, totalH, 0.75, stoneWhite, materials);
-  }
+  // Exact-polygon solid parapet roof cap + horizontal white stone floor bands (NEVER overhangs courtyards!)
+  const roofCap = new THREE.Mesh(
+    createSolidPrismGeometry(b.polygon, baseY + totalH, baseY + totalH + 0.55, { uvScale: 0.14 }),
+    materials.getToon(stoneWhite),
+  );
+  roofCap.receiveShadow = true;
+  materials.addOutline(roofCap, 26);
+  g.add(roofCap);
 
-  // Stepped rooftop mechanical towers
-  addOutlinedBox(g, bb.cx - bb.w * 0.22, baseY + totalH + 2.2, bb.cz, bb.w * 0.28, 4.4, bb.d * 0.36, stoneWhite, materials);
-  addOutlinedBox(g, bb.cx + bb.w * 0.22, baseY + totalH + 1.8, bb.cz, bb.w * 0.24, 3.6, bb.d * 0.34, stoneWhite, materials);
+  // Stepped rooftop mechanical towers (strictly anchored inside building center)
+  addOutlinedBox(g, bb.cx - bb.w * 0.16, baseY + totalH + 2.2, bb.cz, Math.min(14, bb.w * 0.24), 4.4, Math.min(12, bb.d * 0.28), stoneWhite, materials);
+  addOutlinedBox(g, bb.cx + bb.w * 0.16, baseY + totalH + 1.8, bb.cz, Math.min(12, bb.w * 0.2), 3.6, Math.min(11, bb.d * 0.26), stoneWhite, materials);
 
   // Monumental off-white stepped square portal frame on South face + recessed 2F dark-glass lobby
   const portalW = Math.min(20, bb.w * 0.38);
@@ -416,6 +480,41 @@ function buildEastLibrary(
 }
 
 /**
+ * 2b. 东区老图书馆 (South of Guo Moruo Plaza — Blender 5.3 Hero GLB with 4F wings + stepped central tower!)
+ */
+function buildEastOldLibrary(
+  root: THREE.Group,
+  b: BuildingInstance,
+  materials: ToonMaterials,
+  physics: PhysicsWorld,
+  models?: HighPolyModelMap,
+): void {
+  const g = new THREE.Group();
+  g.name = 'signature-east-old-library';
+  const bb = b.bbox;
+  const baseY = b.baseY;
+  const totalH = Math.max(17.5, b.height);
+  const hero = models?.get('east_old_library_hero');
+  if (hero) {
+    const inst = hero.clone(true);
+    inst.position.set(bb.cx, baseY, bb.cz);
+    inst.scale.set(bb.w / 108.6, totalH / 18.06, bb.d / 35.1);
+    g.add(inst);
+  } else {
+    const mesh = new THREE.Mesh(
+      createSolidPrismGeometry(b.polygon, baseY - 3, baseY + totalH, { uvScale: 0.14 }),
+      materials.getTexturedToon('sandyStone', 1, 1, 0xeee4d0),
+    );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    materials.addOutline(mesh, 26);
+    g.add(mesh);
+  }
+  physics.addBoxCollider(bb.cx, baseY + totalH * 0.5, bb.cz, bb.w * 0.48, totalH * 0.5, bb.d * 0.48);
+  root.add(g);
+}
+
+/**
  * 3. 东区郭沫若广场 — Geometric granite grid striped with dark red-brown stone bands,
  *    long narrow reflecting pool with stepping stones, tiered steps, bronze Guo Moruo statue & 3 flagpoles!
  */
@@ -432,67 +531,62 @@ function buildGuoMoruoPlaza(
   const bb = polyBBox(poly);
   const gy = terrain.heightAt(bb.cx, bb.cz);
 
-  // Geometric dark red-brown stone grid bands across the granite plaza
-  for (let x = bb.minx + 8; x < bb.maxx - 6; x += 12) {
-    addOutlinedBox(g, x, gy + 0.12, bb.cz, 0.7, 0.04, bb.d - 4, 0x7a483c, materials);
-  }
-  for (let z = bb.minz + 8; z < bb.maxz - 6; z += 12) {
-    addOutlinedBox(g, bb.cx, gy + 0.12, z, bb.w - 4, 0.04, 0.7, 0x7a483c, materials);
-  }
-
-  // Long central-axis granite-rimmed reflecting pool + stepping stones
+  // Long central-axis granite-rimmed reflecting pool + stepping stones (grounded skirt prevents slope floating!)
   const poolLen = Math.min(34, bb.d * 0.44);
   const poolW = 7.2;
   const poolZ = bb.cz + 6;
-  addOutlinedBox(g, bb.cx, gy + 0.22, poolZ, poolW + 0.9, 0.34, poolLen + 0.9, 0xd8d2c6, materials);
+  const poolY = terrain.heightAt(bb.cx, poolZ);
+  addOutlinedBox(g, bb.cx, poolY - 0.6, poolZ, poolW + 0.9, 1.9, poolLen + 0.9, 0xd8d2c6, materials);
   const water = new THREE.Mesh(
     new THREE.BoxGeometry(poolW, 0.26, poolLen),
     materials.getToon(0x63b2d9, { transparent: true, opacity: 0.85 }),
   );
-  water.position.set(bb.cx, gy + 0.28, poolZ);
+  water.position.set(bb.cx, poolY + 0.28, poolZ);
   g.add(water);
   for (let i = -2; i <= 2; i++) {
-    addOutlinedBox(g, bb.cx, gy + 0.34, poolZ + i * 5.2, 1.8, 0.14, 1.4, 0xeae5db, materials, physics);
+    addOutlinedBox(g, bb.cx, poolY + 0.34, poolZ + i * 5.2, 1.8, 0.14, 1.4, 0xeae5db, materials, physics);
   }
 
-  // North tiered granite platform + sculpted Blender bronze standing Guo Moruo statue!
+  // North tiered granite platform + sculpted Blender bronze standing Guo Moruo statue (deep grounded skirt!)
   const statueZ = bb.minz + 14;
-  addOutlinedBox(g, bb.cx, gy + 0.3, statueZ, 12.0, 0.6, 8.5, 0xdfd9cd, materials, physics);
-  addOutlinedBox(g, bb.cx, gy + 0.8, statueZ, 8.4, 0.5, 5.8, 0xe8e2d6, materials, physics);
+  const stY = terrain.heightAt(bb.cx, statueZ);
+  addOutlinedBox(g, bb.cx, stY - 0.5, statueZ, 12.0, 2.2, 8.5, 0xdfd9cd, materials, physics);
+  addOutlinedBox(g, bb.cx, stY + 0.8, statueZ, 8.4, 0.5, 5.8, 0xe8e2d6, materials, physics);
 
   const statueModel = models?.get('statue_bronze');
   if (statueModel) {
     const st = statueModel.clone(true);
-    st.position.set(bb.cx, gy + 1.04, statueZ);
+    st.position.set(bb.cx, stY + 1.04, statueZ);
     st.scale.setScalar(1.18);
     g.add(st);
-    physics.addBoxCollider(bb.cx, gy + 2.4, statueZ, 1.3, 1.4, 1.2);
-    addCanvasPlaque(g, bb.cx, gy + 2.55, statueZ + 0.92, 1.85, 0.55, '郭沫若像', 'transparent', '#f5d484', 0);
+    physics.addBoxCollider(bb.cx, stY + 2.4, statueZ, 1.3, 1.4, 1.2);
+    addCanvasPlaque(g, bb.cx, stY + 2.55, statueZ + 0.92, 1.85, 0.55, '郭沫若像', 'transparent', '#f5d484', 0);
   } else {
-    addOutlinedBox(g, bb.cx, gy + 2.05, statueZ, 2.2, 2.1, 2.0, 0x262a30, materials, physics);
-    addCanvasPlaque(g, bb.cx, gy + 2.15, statueZ + 1.03, 1.9, 0.6, '郭沫若像', 'transparent', '#f2cf7c', 0);
+    addOutlinedBox(g, bb.cx, stY + 2.05, statueZ, 2.2, 2.1, 2.0, 0x262a30, materials, physics);
+    addCanvasPlaque(g, bb.cx, stY + 2.15, statueZ + 1.03, 1.9, 0.6, '郭沫若像', 'transparent', '#f2cf7c', 0);
     const bronze = 0x47382e;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, 2.4, 10), materials.getToon(bronze));
-    body.position.set(bb.cx, gy + 4.3, statueZ);
+    body.position.set(bb.cx, stY + 4.3, statueZ);
     materials.addOutline(body, 28);
     g.add(body);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), materials.getToon(bronze));
-    head.position.set(bb.cx, gy + 5.75, statueZ);
+    head.position.set(bb.cx, stY + 5.75, statueZ);
     materials.addOutline(head, 28);
     g.add(head);
   }
 
-  // 3 Flagpoles behind the statue
+  // 3 Flagpoles behind the statue (each sampled at its own exact terrain height!)
   for (const dx of [-4.5, 0, 4.5]) {
     const poleH = dx === 0 ? 11.5 : 10.2;
+    const fy = terrain.heightAt(bb.cx + dx, statueZ - 8);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, poleH, 8), materials.getToon(0xdce2e8));
-    pole.position.set(bb.cx + dx, gy + poleH * 0.5, statueZ - 8);
+    pole.position.set(bb.cx + dx, fy + poleH * 0.5, statueZ - 8);
     g.add(pole);
     const flag = new THREE.Mesh(
       new THREE.BoxGeometry(1.8, 1.15, 0.05),
       materials.getToon(dx === 0 ? 0xd93832 : 0x3b74c7),
     );
-    flag.position.set(bb.cx + dx + 0.9, gy + poleH - 0.8, statueZ - 8);
+    flag.position.set(bb.cx + dx + 0.9, fy + poleH - 0.8, statueZ - 8);
     g.add(flag);
   }
 
@@ -530,57 +624,52 @@ function buildWestLibrarySignature(
 
   const heroModel = models?.get('west_library_hero');
   if (heroModel) {
-    // Solid granite foundation plinth + wide granite entrance plaza forecourt (ZERO bare grass under stairs!)
-    addOutlinedBox(g, bb.cx, baseY - 2.4, bb.cz + 4, bb.w * 0.92, 5.0, bb.d * 0.96, 0xd8d2c6, materials);
+    // Wide granite entrance plaza forecourt cleanly in front of the Blender grand stairs (native stairs end at +33.9m)
+    const sx = (bb.w * 0.96) / 85.94;
+    const sz = (bb.d * 0.96) / 62.47;
+    const sy = Math.max(0.96, b.height / 52.10);
+
     const forecourt = new THREE.Mesh(
-      new THREE.BoxGeometry(bb.w * 0.86, 0.32, 34.0),
+      new THREE.BoxGeometry(bb.w * 0.88, 0.30, 30.0),
       materials.getTexturedToon('granitePlaza', 8, 4, 0xe8e2d8),
     );
-    forecourt.position.set(bb.cx, baseY - 0.14, bb.maxz + 18.0);
+    forecourt.position.set(bb.cx, baseY - 0.14, bb.cz + 33.9 * sz + 14.5);
     forecourt.receiveShadow = true;
     g.add(forecourt);
 
-    // Mount Blender 5.3 high-poly West Library (native 56 x 44 x 49m, South arch facing +Z)
-    const sx = (bb.w * 0.86) / 56.0;
-    const sz = (bb.d * 0.82) / 44.0;
-    const sy = 1.12;
+    // Mount upgraded Blender 5.3 Cruciform 16F West Library (native 85.94 x 62.47 x 52.10m, South arch +Z)
     const inst = heroModel.clone(true);
-    inst.position.set(bb.cx, baseY - 0.05, bb.cz);
+    inst.position.set(bb.cx, baseY, bb.cz);
     inst.scale.set(sx, sy, sz);
     g.add(inst);
 
-    // Crisp gold-on-stone calligraphy fascia plaque over the arched glass atrium
-    const plaqueZ = bb.cz + (22 + 1.5 + 6.0) * sz + 0.35;
-    addCanvasPlaque(g, bb.cx, baseY + (podiumH + 0.9) * sy, plaqueZ, 12.5, 2.0, '西 区 图 书 馆', 'transparent', '#fff7e6', 0);
+    // Crisp gold-on-stone calligraphy fascia plaque over the arched entrance canopy
+    const plaqueZ = bb.cz + 32.8 * sz;
+    addCanvasPlaque(g, bb.cx, baseY + 5.0 * sy, plaqueZ, 11.5, 1.8, '西 区 图 书 馆', 'transparent', '#fff7e6', 0);
 
-    // Rapier colliders matching podium + upper 12F tower
-    physics.addBoxCollider(bb.cx, baseY + podiumH * sy * 0.5, bb.cz, bb.w * 0.44, podiumH * sy * 0.5, bb.d * 0.42);
-    physics.addBoxCollider(bb.cx, baseY + (podiumH + 14.4) * sy, bb.cz - 4 * sz, 13.5 * sx, 14.4 * sy, 11.5 * sz);
+    // Rapier colliders matching 3F broad podium + upper cruciform 16F tower
+    physics.addBoxCollider(bb.cx, baseY + 5.7 * sy, bb.cz, bb.w * 0.45, 5.7 * sy, bb.d * 0.36);
+    physics.addBoxCollider(bb.cx, baseY + 28.0 * sy, bb.cz - 3.2 * sz, 15.0 * sx, 22.0 * sy, 14.0 * sz);
 
     root.add(g);
-    const tpZ = bb.maxz + 44;
+    const tpZ = bb.cz + 34.5 * sz + 32;
     return {
       id: 'west_library_tower',
-      label: '西区图书馆（Blender高模拱券+12F主塔）',
+      label: '西区图书馆（Blender高模十字16F主塔+钢拱中庭）',
       campus: 'west',
       x: bb.cx,
       y: terrain.heightAt(bb.cx, tpZ) + 0.2,
       z: tpZ,
       yaw: 0,
-      note: 'Blender高模精雕：红褐砖墙基座 + 7肋钢拱桶形玻璃中庭 + 阶梯退台12F主塔 + 顶部采光穹顶',
+      note: 'Blender高模精雕：红褐砖墙宽基座 + 9肋钢拱桶形玻璃中庭 + 实景十字形退台16F主塔',
     };
   }
 
   const brickCol = 0xc26c52; // Real warm terracotta / red-brown brick from vr.shouxi360
   const trimCol = 0xece6dc;
 
-  // 4F horizontal podium matching campus footprint
-  const shape = new THREE.Shape();
-  b.polygon.forEach(([x, z], i) => (i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
-  shape.closePath();
-  const podGeo = new THREE.ExtrudeGeometry(shape, { depth: podiumH + 5, bevelEnabled: false });
-  podGeo.rotateX(-Math.PI / 2);
-  podGeo.translate(0, baseY - 5, 0);
+  // 4F horizontal podium matching campus footprint (100% solid roof!)
+  const podGeo = createSolidPrismGeometry(b.polygon, baseY - 5, baseY + podiumH, { uvScale: 0.14 });
   const podMesh = new THREE.Mesh(podGeo, materials.getToon(brickCol));
   podMesh.castShadow = true;
   podMesh.receiveShadow = true;
@@ -677,8 +766,8 @@ function buildMidTrainingHall(
   const baseY = b.baseY;
   const podH = 5.2;
 
-  // Checkered terracotta-orange & cream-stone podium base
-  addOutlinedBox(g, bb.cx, baseY + podH * 0.5, bb.cz, bb.w, podH, bb.d, 0xebe2d2, materials, physics);
+  // Checkered terracotta-orange & cream-stone podium base (deep -4.5m foundation skirt prevents floating!)
+  addOutlinedBox(g, bb.cx, baseY + (podH - 4.5) * 0.5, bb.cz, bb.w, podH + 4.5, bb.d, 0xebe2d2, materials, physics);
   const panelsX = 6;
   for (let i = 0; i < panelsX; i++) {
     if (i % 2 === 0) {
@@ -744,6 +833,7 @@ function buildMidSwimHall(
   b: BuildingInstance,
   materials: ToonMaterials,
   physics: PhysicsWorld,
+  models?: HighPolyModelMap,
 ): void {
   const g = new THREE.Group();
   g.name = 'signature-mid-swim-hall';
@@ -751,8 +841,19 @@ function buildMidSwimHall(
   const baseY = b.baseY;
   const H = Math.max(12.5, b.height);
 
-  // Pale grey-white box
-  addOutlinedBox(g, bb.cx, baseY + H * 0.5, bb.cz, bb.w, H, bb.d, 0xeef1f4, materials, physics);
+  const hero = models?.get('mid_swim_hall_hero');
+  if (hero) {
+    const inst = hero.clone(true);
+    inst.position.set(bb.cx, baseY, bb.cz);
+    inst.scale.set(bb.w / 50.0, H / 13.14, bb.d / 32.0);
+    g.add(inst);
+    physics.addBoxCollider(bb.cx, baseY + H * 0.5, bb.cz, bb.w * 0.48, H * 0.5, bb.d * 0.48);
+    root.add(g);
+    return;
+  }
+
+  // Pale grey-white box (deep -4.5m foundation skirt prevents floating on sloped Mid Campus terrain!)
+  addOutlinedBox(g, bb.cx, baseY + (H - 4.5) * 0.5, bb.cz, bb.w, H + 4.5, bb.d, 0xeef1f4, materials, physics);
 
   // Crisp vertical facade stripe ribs
   const stripes = Math.max(8, Math.floor(bb.w / 4.2));
@@ -793,12 +894,12 @@ function buildMidGymWingRoof(
   const roofY = baseY + 11.4;
   const terraRed = 0xd95f42;
 
-  // Blender 5.3 true 4-petal hyperbolic-paraboloid terracotta shell + central gridded skylight!
+  // Blender 5.3 upgraded 4-petal sculpted terracotta hipped/hyperbolic wing roof + white fascia ribs + cyan skylight!
   const hyparModel = models?.get('mid_gym_roof_hero');
   if (hyparModel) {
     const roof = hyparModel.clone(true);
     roof.position.set(bb.cx, roofY, bb.cz);
-    roof.scale.set((bb.w + 7.0) / 88.0, 1.12, (bb.d + 7.5) / 32.0);
+    roof.scale.set((bb.w + 5.0) / 52.7, 1.04, (bb.d + 5.0) / 58.7);
     g.add(roof);
   } else {
     const leftWing = new THREE.Mesh(
@@ -822,26 +923,27 @@ function buildMidGymWingRoof(
     g.add(rightWing);
   }
 
-  // Angled diagonal bright terracotta-red structural fins along south & north facades
+  // Angled diagonal bright terracotta-red structural fins along south & north facades (grounded -2.5m into plinth!)
   const finCount = 7;
   for (let i = 0; i < finCount; i++) {
     const fx = bb.minx + 4 + (i * (bb.w - 8)) / (finCount - 1);
     for (const sz of [-1, 1]) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 13.5, 2.2), materials.getToon(terraRed));
-      fin.position.set(fx, baseY + 6.4, bb.cz + sz * (bb.d * 0.5 + 1.2));
-      fin.rotation.x = sz * 0.16;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 14.5, 1.9), materials.getToon(terraRed));
+      fin.position.set(fx, baseY + 5.4, bb.cz + sz * (bb.d * 0.5 + 0.95));
+      fin.rotation.x = sz * 0.14;
       materials.addOutline(fin, 25);
       g.add(fin);
     }
   }
-
-  // Tall cyan-blue glass curtain accent tucked cleanly between the structural terracotta columns
-  addOutlinedBox(g, bb.cx, baseY + 7.2, bb.maxz + 0.28, bb.w * 0.72, 5.8, 0.16, 0x5ab2d9, materials, undefined, 0, true);
   root.add(g);
 }
 
 /**
- * 6. 中区学生公寓 1#-5# 双色实景外观 + 6#↔5# / 4#↔2# 鹅黄「创寰宇学府」空中连廊 + 红砖条带庭院
+ * 6. 中区学生公寓 1#-6# 实景围合拓扑重构（严格对照官方地图 + vr.shouxi360 航拍与中庭实拍！）
+ *   - 5#/6#（东北）& 2#/4#（中）：两座完整「口字形」围合四合院——南北双 11F 陶红砖高层主楼 + 东西 3F 鹅黄玻璃幕墙裙房连翼（底层架空穿堂可直穿进入中心庭院！）
+ *   - 1#（东南）：「凹字形」向北开口庭院——南侧 11F 陶红主楼（底层「青年之家」架空层）+ 东西 3F 鹅黄翼楼
+ *   - 3#（西侧）：「L 形」——南侧 11F 陶红主楼 + 东侧向北伸出 3F 鹅黄裙房（「创寰宇学府」大玻璃幕墙 + 「3号楼 出入口」！）
+ *   - 庭院：灰花岗岩+红砖条带铺装、中心草坪与「薪火相传·奉献爱心·服务社会」刻字景石 + 屋顶太阳能板阵！
  */
 function buildMidDormsAndConnectors(
   root: THREE.Group,
@@ -849,98 +951,389 @@ function buildMidDormsAndConnectors(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
+  models?: HighPolyModelMap,
 ): void {
   const g = new THREE.Group();
   g.name = 'signature-mid-dorms';
 
-  const butterYellow = 0xebcf88; // Real 2-3F cream-ochre/butter-yellow podium from vr.shouxi360!
-  const charcoal = 0x454c57;
+  const butterYellow = 0xecd28f; // Real 1-3F warm cream-ochre stone podium (vr.shouxi360 step_50!)
+  const charcoal = 0x3b4450;     // Dark charcoal window mullions & 1F colonnade piers
+  const roofSlate = 0x3e4c59;    // Sleek overhanging dark teal-slate 11F roof cap (step_54_shot_2!)
+  const brickMat = materials.getTexturedToon('terracottaBrick', 1, 1, 0xe8b4a0);
+  const podiumMat = materials.getTexturedToon('sandyStone', 1, 1, 0xfbe5ac);
+  const glassMat = materials.getToon(0x4d7d9c, { doubleSide: true, transparent: true, opacity: 0.82 });
 
-  const midDorms = buildings.filter((b) => b.id === 'dorm_mid' || /^mid_dorm[2-5]$/.test(b.id));
-  for (const d of midDorms) {
-    const bb = d.bbox;
-    const baseY = d.baseY;
-    const podiumH = 8.4; // 3F podium
-    const totalH = Math.max(28, d.height);
-    const upperH = totalH - podiumH;
+  const towerHero = models?.get('mid_dorm_tower_hero');
+  const podiumHero = models?.get('mid_dorm_podium_wing');
+  const towerTransforms: Array<{ pos: [number, number, number]; rotY?: number; scale: [number, number, number] }> = [];
+  const podiumTransforms: Array<{ pos: [number, number, number]; rotY?: number; scale: [number, number, number] }> = [];
+  const solarSpots: Array<[number, number, number]> = [];
 
-    const shape = new THREE.Shape();
-    d.polygon.forEach(([x, z], i) => (i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
-    shape.closePath();
+  // Helper 1: Photo-accurate 11-Story (34.1m) E-W Terracotta Residential Tower Bar (Blender 5.3 Hero GLB!)
+  const buildDormTower11F = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    baseY: number,
+    groundSign?: string,
+  ) => {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const floorH = 3.1;
+    const totalH = 11 * floorH; // 34.1m matching MidDorm6Builder!
 
-    // Lower 3F butter-yellow textured stone podium (with foundation skirt)
-    const podGeo = new THREE.ExtrudeGeometry(shape, { depth: podiumH + 4, bevelEnabled: false });
-    podGeo.rotateX(-Math.PI / 2);
-    podGeo.translate(0, baseY - 4, 0);
-    const podMesh = new THREE.Mesh(podGeo, materials.getTexturedToon('sandyStone', 0.14, 0.14, 0xfae0a2));
-    podMesh.castShadow = true;
-    podMesh.receiveShadow = true;
-    materials.addOutline(podMesh, 26);
-    g.add(podMesh);
+    if (towerHero) {
+      towerTransforms.push({
+        pos: [cx, baseY, cz],
+        scale: [w / 54.0, totalH / 37.5, d / 18.0],
+      });
+      if (groundSign) {
+        addCanvasPlaque(g, cx, baseY + floorH + 1.15, z1 + 0.18, 7.6, 1.05, groundSign, 'transparent', '#5b401e', 0);
+      }
+      physics.addBoxCollider(cx, baseY + totalH * 0.5, cz, w * 0.48, totalH * 0.5, d * 0.44);
+      return;
+    }
 
-    // Upper terracotta-brown textured brick residential tower
-    const upGeo = new THREE.ExtrudeGeometry(shape, { depth: upperH, bevelEnabled: false });
-    upGeo.rotateX(-Math.PI / 2);
-    upGeo.translate(0, baseY + podiumH, 0);
-    const upMesh = new THREE.Mesh(upGeo, materials.getTexturedToon('terracottaBrick', 0.14, 0.14, 0xedd0c4));
+    const podiumH = 2 * floorH; // 1F-2F butter-yellow base band (step_50!)
+
+    // Deep grounded foundation skirt (-4.5m)
+    addOutlinedBox(g, cx, baseY - 2.25, cz, w, 4.5, d, 0x8b8479, materials);
+
+    // 1F Recessed open colonnade arcade (dark glass/shadow core + charcoal structural piers!)
+    addOutlinedBox(g, cx, baseY + floorH * 0.5, cz, w - 2.2, floorH, d - 2.4, 0x45515e, materials, physics);
+    const pierCols = Math.max(5, Math.round(w / 8.5));
+    for (let i = 0; i <= pierCols; i++) {
+      const px = x0 + 0.5 + (i * (w - 1.0)) / pierCols;
+      for (const pz of [z0 + 0.45, z1 - 0.45]) {
+        addOutlinedBox(g, px, baseY + floorH * 0.5, pz, 0.58, floorH, 0.58, charcoal, materials);
+      }
+    }
+    // 2F Warm butter-yellow stone frieze band wrapping the tower above the 1F arcade
+    const band2F = new THREE.Mesh(new THREE.BoxGeometry(w, floorH, d), podiumMat);
+    band2F.position.set(cx, baseY + floorH * 1.5, cz);
+    band2F.castShadow = true;
+    band2F.receiveShadow = true;
+    materials.addOutline(band2F, 26);
+    g.add(band2F);
+
+    // 3F-10F Warm terracotta-red brick main residential shaft
+    const midH = 8 * floorH;
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(w, midH, d), brickMat);
+    shaft.position.set(cx, baseY + podiumH + midH * 0.5, cz);
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    materials.addOutline(shaft, 26);
+    g.add(shaft);
+
+    // 11F Signature recessed top-floor glass/cream penthouse band + sleek dark overhanging roof slab!
+    addOutlinedBox(g, cx, baseY + 10.5 * floorH, cz, w - 0.6, floorH, d - 0.6, 0x496d84, materials);
+    addOutlinedBox(g, cx, baseY + totalH + 0.35, cz, w + 1.0, 0.7, d + 1.0, roofSlate, materials);
+    // Rooftop elevator/stairhead bulkhead
+    addOutlinedBox(g, x0 + w * 0.2, baseY + totalH + 1.85, cz, 7.2, 2.3, 5.4, 0xd8d3c9, materials);
+
+    // Crisp recessed dark-charcoal gridded balcony-window bays across South & North facades!
+    const winBays = Math.max(8, Math.floor((w - 4) / 5.2));
+    const bayW = (w - 3.2) / winBays;
+    for (let i = 0; i < winBays; i++) {
+      const bx = x0 + 1.6 + (i + 0.5) * bayW;
+      for (const faceZ of [z0 - 0.08, z1 + 0.08]) {
+        const winCol = new THREE.Mesh(new THREE.BoxGeometry(bayW * 0.64, midH - 1.0, 0.14), glassMat);
+        winCol.position.set(bx, baseY + podiumH + midH * 0.5, faceZ);
+        materials.addOutline(winCol, 24, charcoal);
+        g.add(winCol);
+      }
+    }
+    // Horizontal terracotta spandrel dividers every 2 floors across windows
+    for (const fl of [4, 6, 8, 10]) {
+      addOutlinedBox(g, cx, baseY + fl * floorH, cz, w + 0.24, 0.28, d + 0.24, 0xc26c52, materials);
+    }
+
+    if (groundSign) {
+      addCanvasPlaque(g, cx, baseY + floorH + 0.65, z1 + 0.14, 7.2, 1.05, groundSign, 'transparent', '#5b401e', 0);
+    }
+
+    // Physics collider for upper tower body (above 1F colonnade)
+    physics.addBoxCollider(cx, baseY + podiumH + (totalH - podiumH) * 0.5, cz, w * 0.5, (totalH - podiumH) * 0.5, d * 0.5);
+
+    // Collect rooftop solar array positions on top of this 11F slab
+    for (let sx = x0 + 5.5; sx <= x1 - 5.5; sx += 6.6) {
+      for (let sz = z0 + 3.8; sz <= z1 - 3.8; sz += 5.2) {
+        solarSpots.push([sx, baseY + totalH + 0.72, sz]);
+      }
+    }
+  };
+
+  // Helper 2: Photo-accurate 3-Story (10.5m) Butter-Yellow Courtyard Podium Wing (step_50 & step_50_shot_2!)
+  // Features an OPEN 1F walk-through colonnade archway + 2F-3F black-mullioned glass curtain wall + inscription frieze!
+  const buildYellowPodiumWing3F = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    baseY: number,
+    opts?: {
+      portalCenterZ?: number;
+      portalW?: number;
+      plaqueFace?: 'west' | 'east';
+      topTitle?: string;
+      entrySign?: string;
+    },
+  ) => {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const h1F = 3.8;
+    const hUpper = 6.7; // 2F-3F -> total 10.5m!
+    const totalH = h1F + hUpper;
+    const portalZ = opts?.portalCenterZ ?? cz;
+    const portalW = Math.min(opts?.portalW ?? 11.0, d * 0.44);
+
+    if (podiumHero) {
+      // Mount Blender 5.3 high-poly butter-yellow 3F entry pavilion matching the exact real USTC photo!
+      podiumTransforms.push({
+        pos: [cx, baseY, cz],
+        scale: [w / 10.0, totalH / 11.2, d / 26.0],
+      });
+      physics.addBoxCollider(cx, baseY + totalH * 0.5, cz, w * 0.48, totalH * 0.5, d * 0.48);
+
+      if (opts?.plaqueFace) {
+        const isWest = opts.plaqueFace === 'west';
+        const px = isWest ? x0 - 0.14 : x1 + 0.14;
+        const rotY = isWest ? -Math.PI * 0.5 : Math.PI * 0.5;
+        if (opts.topTitle) {
+          addCanvasPlaque(g, px, baseY + totalH - 0.65, cz, Math.min(16.0, d * 0.48), 1.15, opts.topTitle, 'transparent', '#2b241d', rotY);
+        }
+        if (opts.entrySign) {
+          addCanvasPlaque(g, px, baseY + h1F + 0.04, portalZ, 8.8, 0.88, opts.entrySign, 'transparent', '#241e18', rotY);
+        }
+      }
+      return;
+    }
+
+    // 1F Solid north & south flanks leaving a WIDE OPEN walk-through archway into the central courtyard!
+    const nEnd = portalZ - portalW * 0.5;
+    const sStart = portalZ + portalW * 0.5;
+    if (nEnd - z0 > 1.0) {
+      const segD = nEnd - z0;
+      const segCz = (z0 + nEnd) * 0.5;
+      addOutlinedBox(g, cx, baseY + (h1F - 3.5) * 0.5, segCz, w, h1F + 3.5, segD, butterYellow, materials, physics);
+      // Recessed 1F dark window band on wing flank
+      addOutlinedBox(g, cx, baseY + 1.9, segCz, w + 0.12, 2.2, segD * 0.72, 0x3b4d5c, materials);
+    }
+    if (z1 - sStart > 1.0) {
+      const segD = z1 - sStart;
+      const segCz = (sStart + z1) * 0.5;
+      addOutlinedBox(g, cx, baseY + (h1F - 3.5) * 0.5, segCz, w, h1F + 3.5, segD, butterYellow, materials, physics);
+      addOutlinedBox(g, cx, baseY + 1.9, segCz, w + 0.12, 2.2, segD * 0.72, 0x3b4d5c, materials);
+    }
+    // Flanking charcoal colonnade piers inside the open ground archway (walkable clear passage!)
+    for (const pz of [nEnd + 0.45, sStart - 0.45]) {
+      for (const px of [x0 + 0.55, x1 - 0.55]) {
+        addOutlinedBox(g, px, baseY + h1F * 0.5, pz, 0.55, h1F, 0.55, charcoal, materials);
+      }
+    }
+
+    // 2F-3F Continuous butter-yellow podium body spanning cleanly over the 1F archway!
+    const upMesh = new THREE.Mesh(new THREE.BoxGeometry(w, hUpper, d), podiumMat);
+    upMesh.position.set(cx, baseY + h1F + hUpper * 0.5, cz);
     upMesh.castShadow = true;
     upMesh.receiveShadow = true;
     materials.addOutline(upMesh, 26);
     g.add(upMesh);
+    physics.addBoxCollider(cx, baseY + h1F + hUpper * 0.5, cz, w * 0.5, hUpper * 0.5, d * 0.5);
 
-    // Dark-grey charcoal ground colonnade piers & roof parapet
-    addOutlinedBox(g, bb.cx, baseY + totalH + 0.35, bb.cz, bb.w + 0.3, 0.7, bb.d + 0.3, 0xd9d4ca, materials);
-    addOutlinedBox(g, bb.cx, baseY + podiumH, bb.cz, bb.w + 0.4, 0.45, bb.d + 0.4, charcoal, materials);
+    // Crisp cream parapet cap on 3F roof
+    addOutlinedBox(g, cx, baseY + totalH + 0.25, cz, w + 0.4, 0.5, d + 0.4, 0xf2e4bc, materials);
 
-    physics.addBoxCollider(bb.cx, baseY + totalH * 0.5, bb.cz, bb.w * 0.48, totalH * 0.5, bb.d * 0.48);
+    // Iconic 2F-3F black-mullioned double-height glass curtain walls on BOTH West & East faces (step_50!)
+    const glassLen = Math.min(d - 4.0, Math.max(12.0, d * 0.58));
+    for (const sideX of [x0 - 0.08, x1 + 0.08]) {
+      const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.14, hUpper - 1.35, glassLen), glassMat);
+      curtain.position.set(sideX, baseY + h1F + (hUpper - 1.0) * 0.5, cz);
+      materials.addOutline(curtain, 24, charcoal);
+      g.add(curtain);
+      // Dark vertical mullions across curtain wall
+      const mCount = Math.max(4, Math.floor(glassLen / 2.8));
+      for (let mi = 1; mi < mCount; mi++) {
+        const mz = cz - glassLen * 0.5 + (mi * glassLen) / mCount;
+        addOutlinedBox(g, sideX, baseY + h1F + (hUpper - 1.0) * 0.5, mz, 0.18, hUpper - 1.35, 0.08, charcoal, materials);
+      }
+    }
+
+    // Signature gold/bronze "创 寰 宇 学 府" & "3号楼 出入口" frieze plaques!
+    if (opts?.plaqueFace) {
+      const isWest = opts.plaqueFace === 'west';
+      const px = isWest ? x0 - 0.16 : x1 + 0.16;
+      const rotY = isWest ? -Math.PI * 0.5 : Math.PI * 0.5;
+      if (opts.topTitle) {
+        addCanvasPlaque(g, px, baseY + totalH - 0.55, cz, Math.min(13.5, d * 0.45), 1.25, opts.topTitle, 'transparent', '#4e3717', rotY);
+      }
+      if (opts.entrySign) {
+        addCanvasPlaque(g, px, baseY + h1F + 0.35, portalZ, 8.2, 0.9, opts.entrySign, 'transparent', '#3a2c18', rotY);
+      }
+    }
+  };
+
+  // Helper 3: Authentic Courtyard Paving (Grey Granite + Red-Brick Paver Stripes + Lawn + Carved Boulder Monument!)
+  const buildDormCourtyard = (x0: number, x1: number, z0: number, z1: number, withMonument: boolean) => {
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const gy = terrain.heightAt(cx, cz);
+
+    // Grey granite courtyard deck (subtle ground-conforming apron)
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(w - 0.6, 0.36, d - 0.6),
+      materials.getTexturedToon('granitePlaza', Math.round(w / 6), Math.round(d / 6), 0xe2dfd7),
+    );
+    deck.position.set(cx, gy - 0.12, cz);
+    deck.receiveShadow = true;
+    g.add(deck);
+
+    // Linear red-brick terracotta paver bands across the grey courtyard (exact vr.shouxi360 detail!)
+    const stripes = Math.max(3, Math.floor(d / 9));
+    for (let i = 0; i < stripes; i++) {
+      const sz = z0 + 4.5 + (i * (d - 9)) / Math.max(1, stripes - 1);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w - 2.4, 0.04, 1.35), materials.getToon(0xa9624e));
+      band.position.set(cx, gy + 0.08, sz);
+      band.receiveShadow = true;
+      g.add(band);
+    }
+
+    // Lush manicured central courtyard green lawn + carved USTC stone monument ("薪火相传 奉献爱心 服务社会")
+    const lawnW = w * 0.46;
+    const lawnD = d * 0.48;
+    const lawn = new THREE.Mesh(new THREE.BoxGeometry(lawnW, 0.14, lawnD), materials.getToon(0x78b85a));
+    lawn.position.set(cx, gy + 0.09, cz);
+    lawn.receiveShadow = true;
+    materials.addOutline(lawn, 30, 0xcac3b6);
+    g.add(lawn);
+
+    if (withMonument) {
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(2.1, 1),
+        materials.getTexturedToon('sandyStone', 2, 2, 0xc9beaa),
+      );
+      rock.scale.set(0.95, 1.65, 0.62);
+      rock.position.set(cx, gy + 2.1, cz);
+      rock.castShadow = true;
+      materials.addOutline(rock, 26);
+      g.add(rock);
+      physics.addBoxCollider(cx, gy + 1.8, cz, 1.6, 1.8, 1.1);
+      addCanvasPlaque(g, cx, gy + 2.35, cz + 1.36, 2.4, 0.85, '薪火相传 奉献爱心', 'transparent', '#a82622', 0);
+    }
+  };
+
+  const findB = (id: string) => buildings.find((b) => b.id === id);
+  const b1 = findB('dorm_mid');
+  const b2 = findB('mid_dorm2');
+  const b3 = findB('mid_dorm3');
+  const b4 = findB('mid_dorm4');
+  const b5 = findB('mid_dorm5');
+  const b6 = findB('mid_dorm6');
+
+  // --- GROUP A: 3号楼 (Westmost, ┛-shaped per OSM way/865992828 + way/1135310372: South 11F Tower + East 3F Entry Wing!) ---
+  if (b3) {
+    const y3 = terrain.heightAt(b3.center.x, b3.center.z);
+    const tMinZ = b3.bbox.maxz - 17.5;
+    buildDormTower11F(b3.bbox.minx, b3.bbox.maxx, tMinZ, b3.bbox.maxz, y3, '中区 3 号楼');
+    // Real OSM way/1135310372 (创新实践基地 / 3号楼出入口 矮楼): flush into 3# North wall!
+    const wingX0 = Math.max(b3.bbox.minx + 36.0, b3.bbox.maxx - 14.5);
+    const wingMinZ = b3.bbox.minz - 25.0;
+    buildYellowPodiumWing3F(wingX0, b3.bbox.maxx, wingMinZ, tMinZ + 0.4, y3, {
+      portalCenterZ: (wingMinZ + tMinZ) * 0.5,
+      portalW: 10.5,
+      plaqueFace: 'west',
+      topTitle: '創 寰 宇 學 府   育 天 下 英 才',
+      entrySign: '3号楼   出入口   3号楼',
+    });
   }
 
-  // Iconic 3-story butter-yellow glass connector bridges ("创寰宇学府") linking 6#↔5# and 4#↔2#!
-  const bridgePairs: Array<[string, string]> = [
-    ['mid_dorm6', 'mid_dorm5'],
-    ['mid_dorm4', 'mid_dorm2'],
-  ];
-  for (const [idA, idB] of bridgePairs) {
-    const a = buildings.find((b) => b.id === idA);
-    const b = buildings.find((x) => x.id === idB);
-    if (!a || !b) continue;
-    const midX = (a.center.x + b.center.x) * 0.5;
-    const midZ = (a.center.z + b.center.z) * 0.5;
-    const gy = terrain.heightAt(midX, midZ);
-    const span = Math.max(8, Math.hypot(b.center.x - a.center.x, b.center.z - a.center.z) * 0.45);
-    const rotY = -Math.atan2(b.center.z - a.center.z, b.center.x - a.center.x);
-
-    // Open ground-level colonnade clearance (4.2m high) under the 2F–3F butter-yellow glass bridge!
-    addOutlinedBox(g, midX, gy + 7.2, midZ, span, 5.2, 6.2, butterYellow, materials, physics, rotY);
-    addOutlinedBox(g, midX, gy + 6.8, midZ, span * 0.8, 3.6, 6.36, 0x5288a8, materials, undefined, rotY, true);
-    // Charcoal support piers on sides
-    for (const end of [-span * 0.38, span * 0.38]) {
-      const px = midX + Math.cos(rotY) * end;
-      const pz = midZ - Math.sin(rotY) * end;
-      addOutlinedBox(g, px, gy + 2.3, pz, 0.85, 4.6, 5.4, charcoal, materials, physics, rotY);
-    }
-    addCanvasPlaque(g, midX, gy + 9.1, midZ + 3.18, 6.4, 1.1, '创 寰 宇 学 府', 'transparent', '#634420', 0);
-
-    // Linear red-brick terracotta paver stripes across the grey dorm courtyard!
-    for (let k = -2; k <= 2; k++) {
-      addOutlinedBox(g, midX + k * 7.5, gy + 0.08, midZ, 1.4, 0.04, 24, 0xa85844, materials);
+  // --- GROUP B: 2号楼 & 4号楼 (Middle, コ-shaped opening WEST per OSM way/1135310370 & amap_mid_satellite!) ---
+  // ONE continuous shared butter-yellow 3F entry pavilion physically linking BOTH 4# (North) AND 2# (South)!
+  if (b2 && b4) {
+    const xL = Math.min(b2.bbox.minx, b4.bbox.minx);
+    const xR = Math.min(b2.bbox.maxx, b4.bbox.maxx) + 1.2; // Clean aligned East face (~103.1) facing central avenue!
+    const y24 = terrain.heightAt((xL + xR) * 0.5, (b2.center.z + b4.center.z) * 0.5);
+    const z2Top = b2.bbox.maxz - 17.5;
+    const z4Bot = b4.bbox.minz + 17.5;
+    buildDormTower11F(xL, xR, z2Top, b2.bbox.maxz, y24, '中区 2 号楼 · 纯英书院');
+    buildDormTower11F(xL, xR, b4.bbox.minz, z4Bot, y24, '中区 4 号楼');
+    if (z2Top > z4Bot + 6) {
+      // ONE continuous butter-yellow 3F pavilion flush along East face linking 4# North & 2# South (ZERO gap!)
+      const wingW = 12.0;
+      const wingX1 = xR;
+      const wingX0 = wingX1 - wingW;
+      const midZ = (z4Bot + z2Top) * 0.5;
+      buildYellowPodiumWing3F(wingX0, wingX1, z4Bot - 0.5, z2Top + 0.5, y24, {
+        portalCenterZ: midZ,
+        portalW: Math.min(11.0, (z2Top - z4Bot) * 0.36),
+        plaqueFace: 'east',
+        topTitle: '創 寰 宇 學 府   育 天 下 英 才',
+        entrySign: '2/4号楼   出入口   2/4号楼',
+      });
+      buildDormCourtyard(xL + 2.0, wingX0, z4Bot, z2Top, true);
     }
   }
 
-  // Rooftop solar panel arrays across all Mid Dorms 1#-6# (verified on map.ustc.edu.cn!)
-  const solarSpots: Array<[number, number, number]> = [];
-  const allMidDorms = buildings.filter((b) => b.id === 'dorm_mid' || /^mid_dorm[2-6]$/.test(b.id));
-  for (const d of allMidDorms) {
-    const roofY = d.baseY + (d.id === 'mid_dorm6' ? d.floors * 3.1 + 0.55 : Math.max(28, d.height) + 0.72);
-    const bb = d.bbox;
-    for (let x = bb.minx + 4.5; x <= bb.maxx - 4.5; x += 6.2) {
-      for (let z = bb.minz + 4.0; z <= bb.maxz - 4.0; z += 5.4) {
-        if (polyContains(d.polygon, x, z)) {
-          solarSpots.push([x, roofY, z]);
-        }
+  // --- GROUP C: 1号楼 (Southeast, ┗-shaped per OSM way/865992827 & amap_mid_satellite: South 11F Tower + West 3F Wing ONLY!) ---
+  if (b1) {
+    const y1 = terrain.heightAt(b1.center.x, b1.center.z);
+    const tMinZ = b1.bbox.maxz - 17.5;
+    buildDormTower11F(b1.bbox.minx, b1.bbox.maxx, tMinZ, b1.bbox.maxz, y1, '中区 1 号楼 · 青年之家');
+    if (tMinZ > b1.bbox.minz + 6) {
+      // Real OSM West wing only (x: 135.4..148.4, flush into 1# North wall!)
+      const wingW = Math.min(13.0, b1.bbox.w * 0.24);
+      const midZ = (b1.bbox.minz + tMinZ) * 0.5;
+      buildYellowPodiumWing3F(b1.bbox.minx, b1.bbox.minx + wingW, b1.bbox.minz, tMinZ + 0.4, y1, {
+        portalCenterZ: midZ,
+        portalW: Math.min(9.5, (tMinZ - b1.bbox.minz) * 0.4),
+        plaqueFace: 'west',
+        topTitle: '青 年 之 家   1号楼',
+        entrySign: '1号楼   出入口',
+      });
+      buildDormCourtyard(b1.bbox.minx + wingW, b1.bbox.maxx - 2.0, b1.bbox.minz, tMinZ, false);
+    }
+  }
+
+  // --- GROUP D: 5号楼 & 6号楼 (Northeast, 匚-shaped opening EAST per OSM way/1135310373 & amap_mid_satellite!) ---
+  // ONE continuous walkable West 3F Entry Pavilion built inside MidDorm6Builder.ts physically linking BOTH 6# & 5#!
+  if (b5 && b6) {
+    const xL = Math.min(b5.bbox.minx, b6.bbox.minx);
+    const xR = Math.max(b5.bbox.maxx, b6.bbox.maxx);
+    const y56 = b6.baseY - 0.42;
+    const b6BarDepth = Math.min(14.2, Math.max(12.6, b6.bbox.d * 0.56));
+    const z6Bot = b6.bbox.minz + b6BarDepth;
+    const z5Top = b5.bbox.maxz - 17.5;
+    buildDormTower11F(xL, xR, z5Top, b5.bbox.maxz, y56, '中区 5 号楼 · 悦动空间');
+    if (z5Top > z6Bot + 6) {
+      // Open East-facing courtyard directly East of the walkable West 3F Entry Pavilion
+      const pavEastX = b6.bbox.minx + 12.6;
+      buildDormCourtyard(pavEastX, xR - 2.0, z6Bot, z5Top, true);
+    }
+
+    const roof6Y = b6.baseY + b6.floors * 3.1 + 0.55;
+    for (let sx = b6.bbox.minx + 4.5; sx <= b6.bbox.maxx - 4.5; sx += 6.2) {
+      for (let sz = b6.bbox.minz + 2.5; sz <= z6Bot - 2.5; sz += 4.5) {
+        solarSpots.push([sx, roof6Y, sz]);
       }
     }
   }
+
+  // GPU-Instanced Blender 5.3 High-Poly Mid Dorm Towers (5x) & Butter-Yellow Colonnade Podium Wings (7x)!
+  if (towerHero && towerTransforms.length > 0) {
+    g.add(ModelLoader.createInstancedFromGroup(towerHero, towerTransforms));
+  }
+  if (podiumHero && podiumTransforms.length > 0) {
+    g.add(ModelLoader.createInstancedFromGroup(podiumHero, podiumTransforms));
+  }
+
+  // Batched InstancedMesh rooftop solar panel arrays across all 6 Mid Dorms!
   if (solarSpots.length > 0) {
     const panelInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(3.8, 0.08, 2.1),
@@ -989,15 +1382,16 @@ function buildWestStudentCenter(
     apron.receiveShadow = true;
     g.add(apron);
 
-    const sXZ = Math.min((bb.w * 0.88) / 38.0, (bb.d * 0.88) / 28.0);
+    const sxRot = Math.min(2.3, (bb.d * 0.62) / 38.0);
+    const szRot = Math.min(1.9, (bb.w * 0.86) / 28.0);
     const inst = actModel.clone(true);
     inst.position.set(bb.cx, baseY - 0.05, bb.cz);
     // Rotate +90° so the curved glazed lobby drum faces EAST (+X) onto the unobstructed plaza!
     inst.rotation.y = Math.PI * 0.5;
-    inst.scale.set(sXZ, 1.28, sXZ);
+    inst.scale.set(sxRot, 1.32, szRot);
     g.add(inst);
-    addCanvasPlaque(g, bb.cx + 16.5 * sXZ, baseY + 6.4, bb.cz, 10.0, 1.5, '西区学生活动中心', 'transparent', '#3b352e', Math.PI * 0.5);
-    physics.addBoxCollider(bb.cx, baseY + 7.5, bb.cz, 11 * sXZ, 7.5, 16 * sXZ);
+    addCanvasPlaque(g, bb.cx + 18.2 * szRot, baseY + 6.4, bb.cz, 10.0, 1.5, '西区学生活动中心', 'transparent', '#3b352e', Math.PI * 0.5);
+    physics.addBoxCollider(bb.cx, baseY + 7.5, bb.cz, 13 * szRot, 7.5, 18 * sxRot);
   } else {
     addOutlinedBox(g, bb.cx, baseY + 6, bb.cz, bb.w * 0.85, 12, bb.d * 0.78, 0xf2ead9, materials, physics);
   }
@@ -1159,19 +1553,31 @@ function buildEastMaterialB(
     g.add(inst);
     physics.addBoxCollider(bb.cx, baseY + 26, bb.cz, bb.w * 0.44, 26, bb.d * 0.42);
   }
-  // Elevated enclosed glass skybridges connecting A<->B and B<->C (verified on map.ustc.edu.cn!)
+  // Elevated enclosed glass skybridges connecting A<->B and B<->C wall-to-wall (ZERO floating gap!)
   for (const neighborId of ['east_material_science_a', 'east_material_science_c']) {
     const nb = buildings.find((x) => x.id === neighborId);
     if (!nb) continue;
-    const mx = (b.center.x + nb.center.x) * 0.5;
-    const mz = (b.center.z + nb.center.z) * 0.5;
-    const dx = nb.center.x - b.center.x;
-    const dz = nb.center.z - b.center.z;
-    const span = Math.max(8, Math.hypot(dx, dz) * 0.36);
-    const rotY = -Math.atan2(dz, dx);
-    addOutlinedBox(g, mx, baseY + 11.2, mz, span, 3.8, 4.4, 0x4f89ad, materials, undefined, rotY, true);
-    addOutlinedBox(g, mx, baseY + 9.2, mz, span, 0.4, 4.6, 0xe8eaed, materials, undefined, rotY);
-    addOutlinedBox(g, mx, baseY + 13.2, mz, span, 0.4, 4.6, 0xe8eaed, materials, undefined, rotY);
+    let bestD2 = Infinity;
+    let ptA: Point2 = [b.center.x, b.center.z];
+    let ptB: Point2 = [nb.center.x, nb.center.z];
+    for (const va of b.polygon) {
+      const cp = polyClosestOnBoundary(nb.polygon, va[0], va[1]);
+      if (cp.d2 < bestD2) { bestD2 = cp.d2; ptA = va; ptB = [cp.x, cp.z]; }
+    }
+    for (const vb of nb.polygon) {
+      const cp = polyClosestOnBoundary(b.polygon, vb[0], vb[1]);
+      if (cp.d2 < bestD2) { bestD2 = cp.d2; ptA = [cp.x, cp.z]; ptB = vb; }
+    }
+    const gap = Math.hypot(ptB[0] - ptA[0], ptB[1] - ptA[1]);
+    if (gap < 1.0 || gap > 55) continue;
+    const mx = (ptA[0] + ptB[0]) * 0.5;
+    const mz = (ptA[1] + ptB[1]) * 0.5;
+    const span = gap + 3.4;
+    const rotY = -Math.atan2(ptB[1] - ptA[1], ptB[0] - ptA[0]);
+    const bridgeY = Math.max(baseY, nb.baseY) + 11.2;
+    addOutlinedBox(g, mx, bridgeY, mz, span, 3.8, 4.4, 0x4f89ad, materials, undefined, rotY, true);
+    addOutlinedBox(g, mx, bridgeY - 2.0, mz, span, 0.4, 4.6, 0xe8eaed, materials, undefined, rotY);
+    addOutlinedBox(g, mx, bridgeY + 2.0, mz, span, 0.4, 4.6, 0xe8eaed, materials, undefined, rotY);
   }
   root.add(g);
 }
@@ -1218,21 +1624,18 @@ function buildEastDormPitchedRoofsAndYouth(
   const tileMat = materials.getTexturedToon('terracottaBrick', 0.2, 0.2, 0xe87b5e);
 
   for (const b of buildings) {
-    if (b.id === 'dorm_east' || /^east_(dorm3\d\d|graduated_dorm3\d\d)$/.test(b.id)) {
-      const shape = new THREE.Shape();
-      b.polygon.forEach(([x, z], i) => (i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
-      shape.closePath();
-      const roofGeo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.35,
-        bevelEnabled: true,
-        bevelThickness: 2.4,
-        bevelSize: 1.5,
-        bevelSegments: 1,
-      });
-      roofGeo.rotateX(-Math.PI / 2);
-      roofGeo.translate(0, b.baseY + b.height + 0.35, 0);
+    if (
+      b.campus === 'east' &&
+      b.type === 'dorm' &&
+      !b.hasInterior &&
+      !SIGNATURE_CUSTOM_IDS.has(b.id) &&
+      !isInstancedEastDormHero(b)
+    ) {
+      // Watertight hipped red-tile roof seated CLEANLY ON TOP of the parapet for non-rectangular East dorms!
+      const roofGeo = createPitchedRoofGeometry(b.polygon, b.baseY + b.height + 0.42, 2.6, 0.18);
       const roofMesh = new THREE.Mesh(roofGeo, tileMat);
       roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
       materials.addOutline(roofMesh, 26, materials.inkSoftColor);
       g.add(roofMesh);
     } else if (b.id === 'east_youth_class') {
@@ -1424,23 +1827,21 @@ function buildWestAcademicRefits(
         addCanvasPlaque(g, bb.cx, b.baseY + 10.6, bb.maxz + 5.35, 7.5, 1.1, '电 一 楼', 'transparent', '#2e3846', 0);
       }
     } else if (b.id === 'west_tech_building' || b.id === 'skl_particle_detection') {
-      // Twin tall 15F terracotta-red slab towers with crisp white horizontal concrete spandrel bands!
+      // Twin tall 15F terracotta-red slab towers with 100% solid roof & exact-polygon cap!
       const extraH = Math.max(0, 48 - b.height);
       if (extraH > 2) {
-        const shape = new THREE.Shape();
-        b.polygon.forEach(([x, z], i) => (i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
-        shape.closePath();
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: extraH, bevelEnabled: false });
-        geo.rotateX(-Math.PI / 2);
-        geo.translate(0, b.baseY + b.height, 0);
-        const towerMesh = new THREE.Mesh(geo, materials.getTexturedToon('terracottaBrick', 0.14, 0.14, 0xf0aa94));
+        const geo = createSolidPrismGeometry(b.polygon, b.baseY + b.height, b.baseY + 48, { uvScale: 0.14 });
+        const towerMesh = new THREE.Mesh(geo, materials.getTexturedToon('terracottaBrick', 1, 1, 0xf0aa94));
         towerMesh.castShadow = true;
         towerMesh.receiveShadow = true;
         materials.addOutline(towerMesh, 26);
         g.add(towerMesh);
-        for (let fy = b.height + 4; fy <= 48; fy += 4.0) {
-          addOutlinedBox(g, bb.cx, b.baseY + fy, bb.cz, bb.w + 0.5, 0.34, bb.d + 0.5, 0xf0eee8, materials);
-        }
+        const capMesh = new THREE.Mesh(
+          createSolidPrismGeometry(b.polygon, b.baseY + 48, b.baseY + 48.6, { uvScale: 0.14 }),
+          materials.getToon(0xf0eee8),
+        );
+        materials.addOutline(capMesh, 26);
+        g.add(capMesh);
       }
     }
   }
@@ -1457,9 +1858,30 @@ function buildYanjiciPlaza(
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  osmRoads?: OsmRoadsData,
 ): void {
   const g = new THREE.Group();
   g.name = 'yanjici-plaza-showcase';
+
+  const isNearRoad = (x: number, z: number, pad = 2.6): boolean => {
+    if (!osmRoads?.roads?.length) return false;
+    for (const r of osmRoads.roads) {
+      if (r.isTunnel || r.isBridge) continue;
+      const hw = r.widthM * 0.5 + pad;
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const a = r.points[i];
+        const b = r.points[i + 1];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+        const px = a[0] + t * dx;
+        const pz = a[1] + t * dz;
+        if ((x - px) * (x - px) + (z - pz) * (z - pz) < hw * hw) return true;
+      }
+    }
+    return false;
+  };
   // Keep the open asphalt approach directly SE of the 3A/3B breezeway clear (matching real photo!),
   // framing Yan Jici statue, reflecting pond & parked bikes cleanly along the south lawn of 3A's east wing!
   const px = t3a.center.x + 22;
@@ -1496,76 +1918,90 @@ function buildYanjiciPlaza(
     addCanvasPlaque(g, sx, sgy + 1.62, sz + 0.80, 1.75, 0.48, '严济慈先生像', 'transparent', '#f5d484', 0);
   }
 
-  // 7c. High-Poly Parked Campus Bicycles, E-Scooters, Slatted Benches & Triple-Globe Lamps
+  // 7c. High-Poly Parked Campus Bicycles, E-Scooters, Slatted Benches & Triple-Globe Lamps (strictly off OSM roads!)
   const bikeModel = models?.get('bike_campus');
   if (bikeModel) {
     const bikeTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
     for (let i = 0; i < 10; i++) {
       const bx = t3a.center.x + 8 + i * 1.15;
-      const bz = t3a.bbox.maxz - 5.5 + (i % 2) * 0.25;
+      const bz = t3a.bbox.maxz - 5.5 + (i % 2) * 0.15;
+      if (isNearRoad(bx, bz, 2.6)) continue;
       bikeTransforms.push({
         pos: [bx, terrain.heightAt(bx, bz), bz],
-        rotY: Math.PI * 0.5 + ((i % 3) - 1) * 0.08,
+        rotY: -Math.PI * 0.5, // Front basket facing neatly South toward plaza!
         scale: 1.08,
       });
     }
-    g.add(ModelLoader.createInstancedFromGroup(bikeModel, bikeTransforms));
+    if (bikeTransforms.length > 0) g.add(ModelLoader.createInstancedFromGroup(bikeModel, bikeTransforms));
   }
 
   const ebikeModel = models?.get('ebike_campus');
   if (ebikeModel) {
     const ebikeTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
-    // Iconic pair of parked scooters tucked right beside the inside 3A elbow (just like the real photo!)
-    ebikeTransforms.push(
-      { pos: [-811.8, terrain.heightAt(-811.8, -85.8), -85.8], rotY: 0.4, scale: 1.08 },
-      { pos: [-810.5, terrain.heightAt(-810.5, -86.4), -86.4], rotY: 0.2, scale: 1.06 },
-    );
+    const ex0 = t3a.center.x - 16.0;
+    const ez0 = t3a.bbox.maxz - 10.0;
+    if (!isNearRoad(ex0, ez0, 2.4)) {
+      ebikeTransforms.push(
+        { pos: [ex0, terrain.heightAt(ex0, ez0), ez0], rotY: -Math.PI * 0.5 + 0.18, scale: 1.08 },
+        { pos: [ex0 + 1.3, terrain.heightAt(ex0 + 1.3, ez0 - 0.5), ez0 - 0.5], rotY: -Math.PI * 0.5 + 0.1, scale: 1.06 },
+      );
+    }
     for (let i = 0; i < 5; i++) {
       const ex = t3a.center.x + 22 + i * 1.35;
-      const ez = t3a.bbox.maxz - 5.0 + (i % 2) * 0.2;
+      const ez = t3a.bbox.maxz - 5.0 + (i % 2) * 0.15;
+      if (isNearRoad(ex, ez, 2.6)) continue;
       ebikeTransforms.push({
         pos: [ex, terrain.heightAt(ex, ez), ez],
-        rotY: Math.PI * 0.5 + ((i % 3) - 1) * 0.06,
+        rotY: -Math.PI * 0.5,
         scale: 1.05,
       });
     }
-    g.add(ModelLoader.createInstancedFromGroup(ebikeModel, ebikeTransforms));
+    if (ebikeTransforms.length > 0) g.add(ModelLoader.createInstancedFromGroup(ebikeModel, ebikeTransforms));
   }
 
   const benchModel = models?.get('bench_campus');
   if (benchModel) {
-    const benchSpots: Array<[number, number, number]> = [
-      [px - 4.2, pz + 5.6, Math.PI],
-      [px + 4.2, pz + 5.6, Math.PI],
-      [sx - 4.8, sz + 2.2, Math.PI * 0.35],
-      [sx + 4.8, sz + 2.2, -Math.PI * 0.35],
-    ];
-    g.add(
-      ModelLoader.createInstancedFromGroup(
-        benchModel,
-        benchSpots.map(([x, z, rotY]) => ({
-          pos: [x, terrain.heightAt(x, z), z] as [number, number, number],
-          rotY,
-          scale: 1.1,
-        })),
-      ),
-    );
+    // Bench faces -Z at rotY=0 -> South pond benches use rotY=0 so they face NORTH toward the reflecting pond!
+    const benchSpots: Array<[number, number, number]> = (
+      [
+        [px - 4.0, pz + 5.2, 0],
+        [px + 4.0, pz + 5.2, 0],
+        [sx - 4.8, sz + 2.2, -Math.PI * 0.35],
+        [sx + 4.8, sz + 2.2, Math.PI * 0.35],
+      ] as Array<[number, number, number]>
+    ).filter(([x, z]) => !isNearRoad(x, z, 2.8));
+    if (benchSpots.length > 0) {
+      g.add(
+        ModelLoader.createInstancedFromGroup(
+          benchModel,
+          benchSpots.map(([x, z, rotY]) => ({
+            pos: [x, terrain.heightAt(x, z), z] as [number, number, number],
+            rotY,
+            scale: 1.1,
+          })),
+        ),
+      );
+    }
   }
 
   const lampModel = models?.get('street_lamp_ustc');
   if (lampModel) {
-    const lampSpots: Array<[number, number]> = [
-      [sx - 6, sz - 6],
-      [px + 8, pz - 6],
-      [sx - 6, sz + 8],
-      [px + 8, pz + 8],
-    ];
-    g.add(
-      ModelLoader.createInstancedFromGroup(
-        lampModel,
-        lampSpots.map(([x, z]) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY: 0 })),
-      ),
-    );
+    const lampSpots: Array<[number, number]> = (
+      [
+        [sx - 6, sz - 6],
+        [px + 8, pz - 6],
+        [sx - 6, sz + 8],
+        [px + 8, pz + 8],
+      ] as Array<[number, number]>
+    ).filter(([x, z]) => !isNearRoad(x, z, 2.0));
+    if (lampSpots.length > 0) {
+      g.add(
+        ModelLoader.createInstancedFromGroup(
+          lampModel,
+          lampSpots.map(([x, z]) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY: 0 })),
+        ),
+      );
+    }
   }
 
   root.add(g);
@@ -1579,12 +2015,12 @@ export function buildYexiZigZagBridge(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
+  islandCenter?: Point2,
 ): THREE.Group {
   const g = new THREE.Group();
   g.name = 'yexi-jiuqu-zigzag-bridge';
 
-  const ix = -316 * K_SCALE;
-  const iz = -108 * K_SCALE;
+  const [ix, iz] = islandCenter ?? [-316 * K_SCALE, -108 * K_SCALE];
   // Multi-angle zig-zag waypoints from east granite shore onto the island path toward 一心亭
   const pts: Point2[] = [
     [ix + 38, iz + 4],

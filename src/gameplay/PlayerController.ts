@@ -245,6 +245,11 @@ export class PlayerController {
     }
 
     if (!this.controlsEnabled) return;
+    // Ignore OS / screenshot hotkey chords (Win+Shift+S, Ctrl+Alt+A, Alt+Tab, etc.) so keys never stick!
+    if (e.metaKey || e.altKey) {
+      this.clearInputState();
+      return;
+    }
     this.keys.add(e.code);
 
     if (e.code === 'KeyF') {
@@ -325,7 +330,20 @@ export class PlayerController {
   };
 
   private readonly onPointerLockChange = () => {
-    this.pointerLocked = document.pointerLockElement === this.domElement;
+    const nextLocked = document.pointerLockElement === this.domElement;
+    if (this.pointerLocked && !nextLocked) {
+      // Clear held movement keys when pointer lock releases (e.g. screenshot tool or Esc)
+      this.clearInputState();
+    }
+    this.pointerLocked = nextLocked;
+  };
+
+  private readonly onWindowBlur = () => {
+    this.clearInputState();
+  };
+
+  private readonly onVisibilityChange = () => {
+    if (document.hidden) this.clearInputState();
   };
 
   private bindEvents(): void {
@@ -335,6 +353,8 @@ export class PlayerController {
     window.addEventListener('mouseup', this.onMouseUp);
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('contextmenu', this.onContextMenu);
+    window.addEventListener('blur', this.onWindowBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
   }
 
@@ -403,11 +423,16 @@ export class PlayerController {
       const flySpeed = sprint ? 62 : 28;
       const delta = move.multiplyScalar(flySpeed * dt);
       if (this.keys.has('Space') || this.virtualJumpQueued) delta.y += flySpeed * dt;
-      if (this.keys.has('ControlLeft') || this.keys.has('KeyC')) delta.y -= flySpeed * dt;
+      // Only descend on standalone C or Ctrl (never when Shift is held during screenshot chords!)
+      if ((this.keys.has('KeyC') || (this.keys.has('ControlLeft') && !sprint)) && !this.keys.has('MetaLeft')) {
+        delta.y -= flySpeed * dt;
+      }
       const cur = this.physics.getPlayerCenter();
+      // Clamp fly altitude cleanly above ground (-0.2m minimum) so flying NEVER plunges under terrain!
+      const nextFootY = Math.max(-0.2, this.physics.getPlayerFootY() + delta.y);
       this.physics.setPlayerFootPosition(
         cur.x + delta.x,
-        this.physics.getPlayerFootY() + delta.y,
+        nextFootY,
         cur.z + delta.z,
       );
       this.grounded = false;
@@ -514,6 +539,8 @@ export class PlayerController {
     window.removeEventListener('mouseup', this.onMouseUp);
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('contextmenu', this.onContextMenu);
+    window.removeEventListener('blur', this.onWindowBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
   }
 }

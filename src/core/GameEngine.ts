@@ -110,6 +110,19 @@ export class GameEngine {
   private activeWorshipPrompt: ContextPrompt | null = null;
   private lastQuestState: ActiveQuestState | null = null;
   private uiModalOpen = false;
+  private elevatorPanelOpen = false;
+  private elevatorRide: {
+    fromFloor: number;
+    toFloor: number;
+    stage: 'opening' | 'boarding' | 'closing' | 'moving' | 'exiting';
+    t: number;
+    displayFloor: number;
+    startX: number;
+    startZ: number;
+    startYaw: number;
+    playedExitDing: boolean;
+  } | null = null;
+  private elevatorExitDoorClose: { floor: number; t: number } | null = null;
 
   readonly subjectGpas: Record<string, number> = {};
   readonly subjectProgress: Record<string, number> = {};
@@ -206,11 +219,16 @@ export class GameEngine {
       this.materials,
       this.renderer.domElement,
     );
+    const orbModel = assets.models.get('membrane_orb');
+    if (orbModel) {
+      this.sky.setSunOrbModel(orbModel);
+    }
     this.membranes = new MembranePrototype(
       this.scene,
       campus.terrain,
       this.materials,
       this.physics,
+      assets.models,
     );
     this.skills = new SkillSystem(this.scene, this.membranes, this.physics, this.audio);
     this.schedule = new ClassScheduleSystem(this.scene);
@@ -496,7 +514,152 @@ export class GameEngine {
         this.player.exitPointerLock();
         this.player.clearInputState();
       }
-      this.player.controlsEnabled = this.phase === 'playing' && !open;
+      this.player.controlsEnabled = this.phase === 'playing' && !open && !this.elevatorPanelOpen && !this.elevatorRide;
+    }
+  }
+
+  closeElevatorPanel(): void {
+    this.elevatorPanelOpen = false;
+    if (this.player) {
+      this.player.controlsEnabled = this.phase === 'playing' && !this.uiModalOpen && !this.elevatorRide;
+    }
+  }
+
+  startElevatorRide(targetFloor: number): void {
+    const dorm = this.world?.midDorm6;
+    if (!dorm || !this.player || this.elevatorRide) return;
+    const footY = this.physics.getPlayerFootY();
+    const fromFloor = Math.max(1, Math.min(dorm.floors, Math.round((footY - dorm.baseY) / dorm.floorH) + 1));
+    this.elevatorPanelOpen = false;
+    if (fromFloor === targetFloor) {
+      this.closeElevatorPanel();
+      this.notify(`您已在 ${targetFloor}F 电梯厅`);
+      return;
+    }
+    const p = this.physics.getPlayerCenter();
+    this.player.exitPointerLock();
+    this.player.clearInputState();
+    this.player.controlsEnabled = false;
+    this.player.flyMode = false;
+    dorm.setCabinY(dorm.baseY + (fromFloor - 1) * dorm.floorH);
+    this.audio.playElevatorDing();
+    this.audio.playElevatorDoor();
+    this.elevatorRide = {
+      fromFloor,
+      toFloor: targetFloor,
+      stage: 'opening',
+      t: 0,
+      displayFloor: fromFloor,
+      startX: p.x,
+      startZ: p.z,
+      startYaw: this.player.yaw,
+      playedExitDing: false,
+    };
+  }
+
+  private updateElevatorRide(dt: number): void {
+    const dorm = this.world?.midDorm6;
+    if (!dorm || !this.player) return;
+
+    // Smoothly close destination outer & inner elevator doors behind player after stepping out
+    if (this.elevatorExitDoorClose) {
+      this.elevatorExitDoorClose.t += dt;
+      const frac = Math.max(0, 1 - this.elevatorExitDoorClose.t / 0.55);
+      dorm.setDoorOpenAmount(this.elevatorExitDoorClose.floor, frac);
+      dorm.setCarDoorOpenAmount(frac);
+      if (this.elevatorExitDoorClose.t >= 0.55) {
+        dorm.setDoorOpenAmount(this.elevatorExitDoorClose.floor, 0);
+        dorm.setCarDoorOpenAmount(0);
+        this.elevatorExitDoorClose = null;
+      }
+    }
+
+    const r = this.elevatorRide;
+    if (!r) return;
+    r.t += dt;
+
+    const fromY = dorm.baseY + (r.fromFloor - 1) * dorm.floorH + 0.08;
+    const toY = dorm.baseY + (r.toFloor - 1) * dorm.floorH + 0.08;
+    const stand = dorm.elevatorLobbyStandXZ;
+    const cabin = dorm.elevatorCabinPosXZ;
+    const smoothstep = (x: number) => {
+      const c = THREE.MathUtils.clamp(x, 0, 1);
+      return c * c * (3 - 2 * c);
+    };
+
+    if (r.stage === 'opening') {
+      const k = smoothstep(r.t / 0.58);
+      dorm.setDoorOpenAmount(r.fromFloor, k);
+      dorm.setCarDoorOpenAmount(k);
+      // Gently center player facing East (-PI/2) directly into the opening stainless elevator doors!
+      const px = THREE.MathUtils.lerp(r.startX, stand.x, k);
+      const pz = THREE.MathUtils.lerp(r.startZ, stand.z, k);
+      const targetYaw = -Math.PI * 0.5;
+      let dYaw = targetYaw - r.startYaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      this.player.teleport(px, fromY, pz, r.startYaw + dYaw * k, -0.02);
+      if (r.t >= 0.62) {
+        r.stage = 'boarding';
+        r.t = 0;
+      }
+    } else if (r.stage === 'boarding') {
+      dorm.setDoorOpenAmount(r.fromFloor, 1);
+      dorm.setCarDoorOpenAmount(1);
+      // Step straight inside cabin center FIRST (0..0.38s), THEN turn smoothly in-place (0.38..0.72s) -> ZERO wall clip!
+      const moveK = smoothstep(r.t / 0.38);
+      const turnK = smoothstep((r.t - 0.34) / 0.38);
+      const px = THREE.MathUtils.lerp(stand.x, cabin.x, moveK);
+      const pz = THREE.MathUtils.lerp(stand.z, cabin.z, moveK);
+      const yaw = THREE.MathUtils.lerp(-Math.PI * 0.5, Math.PI * 0.5, turnK);
+      this.player.teleport(px, fromY, pz, yaw, -0.02);
+      if (r.t >= 0.75) {
+        r.stage = 'closing';
+        r.t = 0;
+        this.audio.playElevatorDoor();
+      }
+    } else if (r.stage === 'closing') {
+      const k = smoothstep(r.t / 0.48);
+      dorm.setDoorOpenAmount(r.fromFloor, 1 - k);
+      dorm.setCarDoorOpenAmount(1 - k);
+      this.player.teleport(cabin.x, fromY, cabin.z, Math.PI * 0.5, -0.02);
+      if (r.t >= 0.52) {
+        dorm.setDoorOpenAmount(r.fromFloor, 0);
+        dorm.setCarDoorOpenAmount(0);
+        r.stage = 'moving';
+        r.t = 0;
+      }
+    } else if (r.stage === 'moving') {
+      const dur = Math.max(0.85, Math.abs(r.toFloor - r.fromFloor) * 0.14 + 0.55);
+      const k = smoothstep(r.t / dur);
+      const curY = THREE.MathUtils.lerp(fromY, toY, k);
+      dorm.setCabinY(curY - 0.08);
+      dorm.setCarDoorOpenAmount(0);
+      this.player.teleport(cabin.x, curY, cabin.z, Math.PI * 0.5, -0.02);
+      r.displayFloor = Math.round(THREE.MathUtils.lerp(r.fromFloor, r.toFloor, k));
+      if (r.t >= dur + 0.08) {
+        dorm.setCabinY(toY - 0.08);
+        r.displayFloor = r.toFloor;
+        r.stage = 'exiting';
+        r.t = 0;
+        this.audio.playElevatorDing();
+        this.audio.playElevatorDoor();
+      }
+    } else if (r.stage === 'exiting') {
+      const openK = smoothstep(r.t / 0.52);
+      dorm.setDoorOpenAmount(r.toFloor, openK);
+      dorm.setCarDoorOpenAmount(openK);
+      const stepK = smoothstep((r.t - 0.25) / 0.52);
+      const px = THREE.MathUtils.lerp(cabin.x, stand.x - 0.35, stepK);
+      const pz = THREE.MathUtils.lerp(cabin.z, stand.z, stepK);
+      this.player.teleport(px, toY, pz, Math.PI * 0.5, -0.02);
+      if (r.t >= 0.82) {
+        const destFloor = r.toFloor;
+        this.elevatorRide = null;
+        this.elevatorExitDoorClose = { floor: destFloor, t: 0 };
+        this.player.controlsEnabled = this.phase === 'playing' && !this.uiModalOpen;
+        this.notify(`叮咚！已乘坐中区六号楼电梯抵达 ${destFloor}F`);
+      }
     }
   }
 
@@ -682,18 +845,16 @@ export class GameEngine {
       return;
     }
 
-    // 2. Mid Dorm 6 Elevator
+    // 2. Mid Dorm 6 High-Poly Animated Elevator!
     const dorm = this.world.midDorm6;
-    if (dorm) {
+    if (dorm && !this.elevatorRide) {
       const distXZ = Math.hypot(p.x - dorm.elevatorPos.x, p.z - dorm.elevatorPos.z);
-      if (distXZ < 4.5) {
-        const footY = this.physics.getPlayerFootY();
-        const curFloor = Math.round((footY - dorm.baseY) / dorm.floorH) + 1;
-        const targetFloor = curFloor <= 2 ? dorm.floors : 1;
-        const targetY = dorm.baseY + (targetFloor - 1) * dorm.floorH + 0.1;
-        this.player.teleport(dorm.elevatorPos.x, targetY, dorm.elevatorPos.z + 2.2, Math.PI, 0);
+      if (distXZ < 4.8) {
+        this.elevatorPanelOpen = true;
+        this.player.exitPointerLock();
+        this.player.clearInputState();
+        this.player.controlsEnabled = false;
         this.audio.playUiClick();
-        this.notify(`中区六号楼电梯：已直达 ${targetFloor}F`);
         return;
       }
     }
@@ -753,9 +914,11 @@ export class GameEngine {
       };
     } else if (
       this.world.midDorm6 &&
-      Math.hypot(p.x - this.world.midDorm6.elevatorPos.x, p.z - this.world.midDorm6.elevatorPos.z) < 4.5
+      !this.elevatorRide &&
+      !this.elevatorPanelOpen &&
+      Math.hypot(p.x - this.world.midDorm6.elevatorPos.x, p.z - this.world.midDorm6.elevatorPos.z) < 4.8
     ) {
-      this.activePrompt = { key: 'E', label: '乘坐中区 6# 电梯（1F ↔ 11F）' };
+      this.activePrompt = { key: 'E', label: '呼叫并乘坐中区 6# 电梯（2F 连廊大厅 ↔ 11F 宿舍）' };
     } else {
       for (const it of this.world.interactables) {
         if (Math.hypot(p.x - it.x, p.z - it.z) <= it.radius) {
@@ -847,9 +1010,12 @@ export class GameEngine {
           this.player.speedMultiplier = coffeeMult * bioMult;
         }
 
-        this.player?.update(dt, this.elapsed);
-        this.physics.step(dt);
-        this.player?.syncCamera();
+        this.updateElevatorRide(dt);
+        if (!this.elevatorRide && !this.elevatorPanelOpen) {
+          this.player?.update(dt, this.elapsed);
+          this.physics.step(dt);
+          this.player?.syncCamera();
+        }
       }
 
       focusPos = this.physics.getPlayerCenter();
@@ -926,8 +1092,8 @@ export class GameEngine {
     const p = this.physics.getPlayerCenter();
     const footY = this.physics.getPlayerFootY();
     let campus = '中校区';
-    if (p.x < -220) campus = '西校区';
-    else if (p.x > 260) campus = '东校区';
+    if (p.x < -252) campus = '西校区';
+    else if (p.x > 375 - (p.z + 160) * 0.36) campus = '东校区';
 
     let locationLabel = '室外校园';
     let floorLabel = '地面';
@@ -1023,6 +1189,36 @@ export class GameEngine {
             hpRatio: boss.maxHp > 0 ? boss.hp / boss.maxHp : 0,
             sizeRatio: boss.sizeRatio,
             defeated: boss.defeated,
+          }
+        : null,
+      elevatorPanel:
+        this.elevatorPanelOpen && this.world?.midDorm6
+          ? {
+              currentFloor: Math.max(
+                1,
+                Math.min(
+                  this.world.midDorm6.floors,
+                  Math.round((footY - this.world.midDorm6.baseY) / this.world.midDorm6.floorH) + 1,
+                ),
+              ),
+              floors: this.world.midDorm6.accessibleFloors,
+            }
+          : null,
+      elevatorRide: this.elevatorRide
+        ? {
+            currentFloor: this.elevatorRide.displayFloor,
+            targetFloor: this.elevatorRide.toFloor,
+            direction: this.elevatorRide.toFloor > this.elevatorRide.fromFloor ? 'up' : 'down',
+            statusText:
+              this.elevatorRide.stage === 'opening'
+                ? '轿门开启中...'
+                : this.elevatorRide.stage === 'boarding'
+                  ? '正在进入 1# 客梯...'
+                  : this.elevatorRide.stage === 'closing'
+                    ? '关门中，请扶好扶手'
+                    : this.elevatorRide.stage === 'moving'
+                      ? `运行中 · 前往 ${this.elevatorRide.toFloor}F`
+                      : `叮咚！${this.elevatorRide.toFloor}F 已抵达`,
           }
         : null,
     };

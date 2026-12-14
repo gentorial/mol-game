@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import type { BuildingInstance, Point2, TeleportLocation } from '@/types/world';
+import type { BuildingInstance, CampusMapData, OsmRoadsData, Point2, TeleportLocation } from '@/types/world';
 import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { ModelLoader } from '@/render/ModelLoader';
 import { polyBBox, polyContains, worldX, worldZ } from '@/world/CoordinateSystem';
+import { MUNICIPAL_ROAD_CORRIDORS } from '@/world/PolygonGeometry';
 
 interface SportsSite {
   campus: 'west' | 'mid' | 'east';
@@ -45,6 +46,8 @@ export function buildSportsAndStreets(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   models?: HighPolyModelMap,
+  campusMeta?: CampusMapData['meta'],
+  osmRoads?: OsmRoadsData,
 ): BuiltSportsAndStreets {
   const group = new THREE.Group();
   group.name = 'sports-and-anime-streets';
@@ -100,17 +103,28 @@ export function buildSportsAndStreets(
     hw: number,
     hl: number,
     col: THREE.Color,
+    yOff = 0.04,
   ) => {
-    const a = F(-hw, -hl, -0.02);
-    const b = F(hw, -hl, -0.02);
-    const c = F(hw, hl, -0.02);
-    const d = F(-hw, hl, -0.02);
-    surfacePos.push(...a, ...b, ...c, ...a, ...c, ...d);
-    for (let i = 0; i < 6; i++) surfaceCol.push(col.r, col.g, col.b);
+    // Subdivide court/pitch surface into an 8x8 terrain-conforming grid with clean vertical layering (ZERO z-fighting!)
+    const segs = 8;
+    for (let j = 0; j < segs; j++) {
+      const v0 = -hl + (2 * hl * j) / segs;
+      const v1 = -hl + (2 * hl * (j + 1)) / segs;
+      for (let i = 0; i < segs; i++) {
+        const u0 = -hw + (2 * hw * i) / segs;
+        const u1 = -hw + (2 * hw * (i + 1)) / segs;
+        const a = F(u0, v0, yOff);
+        const b = F(u1, v0, yOff);
+        const c = F(u1, v1, yOff);
+        const d = F(u0, v1, yOff);
+        surfacePos.push(...a, ...b, ...c, ...a, ...c, ...d);
+        for (let k = 0; k < 6; k++) surfaceCol.push(col.r, col.g, col.b);
+      }
+    }
   };
 
   const drawRect = (F: (x: number, z: number, y?: number) => [number, number, number], hw: number, hl: number) =>
-    drawPolyline(F, [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl], [-hw, -hl]]);
+    drawPolyline(F, [[-hw, -hl, 0.11], [hw, -hl, 0.11], [hw, hl, 0.11], [-hw, hl, 0.11], [-hw, -hl, 0.11]]);
 
   const drawArc = (
     F: (x: number, z: number, y?: number) => [number, number, number],
@@ -134,10 +148,34 @@ export function buildSportsAndStreets(
     worldZ((z - 0.05436) / 1.30080212),
   ];
 
-  // 1. Basketball, Tennis & Volleyball Courts across all 3 campuses
+  // 1. Basketball, Tennis & Volleyball Courts across all 3 campuses (directly from real OSM courts!)
   const hoops: Array<{ pos: [number, number, number]; rotY: number }> = [];
-  for (const site of SPORTS_SITES) {
-    const poly = site.pix.map(hiMap);
+  const realCourts = campusMeta?.courts ?? [];
+  const resolvedSites: Array<{ type: 'basketball' | 'tennis' | 'volleyball'; nx: number; nz: number; quad: Point2[] }> =
+    realCourts.length > 0
+      ? realCourts
+          .filter((c) => c.sport === 'basketball' || c.sport === 'tennis' || c.sport === 'volleyball')
+          .map((c) => {
+            const bb = polyBBox(c.polygon);
+            const sport = c.sport as 'basketball' | 'tennis' | 'volleyball';
+            const nx = Math.max(1, Math.min(3, Math.floor(bb.w / (sport === 'basketball' ? 18 : 14))));
+            const nz = Math.max(1, Math.min(2, Math.floor(bb.d / (sport === 'basketball' ? 30 : 24))));
+            return {
+              type: sport,
+              nx,
+              nz,
+              quad: [
+                [bb.minx, bb.minz],
+                [bb.maxx, bb.minz],
+                [bb.maxx, bb.maxz],
+                [bb.minx, bb.maxz],
+              ] as Point2[],
+            };
+          })
+      : SPORTS_SITES.map((s) => ({ type: s.type, nx: s.nx, nz: s.nz, quad: s.pix.map(hiMap) }));
+
+  for (const site of resolvedSites) {
+    const poly = site.quad;
     const at = (u: number, v: number): Point2 => [
       (1 - v) * ((1 - u) * poly[0][0] + u * poly[1][0]) + v * ((1 - u) * poly[3][0] + u * poly[2][0]),
       (1 - v) * ((1 - u) * poly[0][1] + u * poly[1][1]) + v * ((1 - u) * poly[3][1] + u * poly[2][1]),
@@ -166,12 +204,13 @@ export function buildSportsAndStreets(
         if (blocked) continue;
 
         if (site.type === 'basketball') {
-          pushSurfaceQuad(F, 7.5 * s, 14 * s, cCourtGreen);
-          pushSurfaceQuad(F, 2.45 * s, 14 * s, cCourtBlue);
+          // Layered heights (+0.04 outer green, +0.075 inner blue lane, +0.11 white lines) -> ZERO Z-fighting!
+          pushSurfaceQuad(F, 7.5 * s, 14 * s, cCourtGreen, 0.04);
+          pushSurfaceQuad(F, 2.45 * s, 14 * s, cCourtBlue, 0.075);
           activeColor = cWhite;
           drawRect(F, 7.5 * s, 14 * s);
-          drawPolyline(F, [[-7.5 * s, 0], [7.5 * s, 0]]);
-          drawArc(F, 0, 0, 1.8 * s, 0, Math.PI * 2);
+          drawPolyline(F, [[-7.5 * s, 0, 0.11], [7.5 * s, 0, 0.11]]);
+          drawArc(F, 0, 0, 1.8 * s, 0, Math.PI * 2, 0.11);
           const rotY = Math.atan2(axX, axZ);
           for (const d of [-1, 1]) {
             drawPolyline(F, [[-2.45 * s, 14 * d * s], [-2.45 * s, 8.2 * d * s], [2.45 * s, 8.2 * d * s], [2.45 * s, 14 * d * s]]);
@@ -267,48 +306,68 @@ export function buildSportsAndStreets(
     }
   }
 
-  // 3. Major Avenue White Dashed Lane Markings & Anime Street Lamps + Orange Cones
+  // 3. Major Avenue White Dashed Lane Markings (aligned strictly to real curved multi-point OSM corridors!) + Street Lamps & Cones
   const lampSpots: Array<[number, number, number]> = [];
   const coneSpots: Array<[number, number, number]> = [];
+  void roadPolys;
 
-  for (const r of roadPolys) {
-    if (r.polygon.length < 4) continue;
-    const bb = polyBBox(r.polygon);
-    const horizontal = bb.w >= bb.d;
-    const span = horizontal ? bb.w : bb.d;
-    const dashStep = 14;
+  const corridorSegments: Array<{ start: Point2; end: Point2; widthM: number }> = [];
+  if (osmRoads?.meta?.majorCorridors?.length) {
+    for (const c of osmRoads.meta.majorCorridors) {
+      for (let i = 0; i < c.points.length - 1; i++) {
+        corridorSegments.push({ start: c.points[i], end: c.points[i + 1], widthM: c.widthM });
+      }
+    }
+  } else {
+    for (const r of MUNICIPAL_ROAD_CORRIDORS) corridorSegments.push(r);
+  }
+
+  for (const road of corridorSegments) {
+    const dx = road.end[0] - road.start[0];
+    const dz = road.end[1] - road.start[1];
+    const span = Math.hypot(dx, dz);
+    if (span < 18) continue;
+    const ux = dx / span;
+    const uz = dz / span;
+    const rx = -uz;
+    const rz = ux;
+    const dashStep = 16;
     const count = Math.floor(span / dashStep);
-    activeColor = cWhite;
 
     for (let i = 1; i < count; i++) {
       const s0 = i * dashStep;
-      const s1 = s0 + 6.0;
-      const ax = horizontal ? bb.minx + s0 : bb.cx;
-      const az = horizontal ? bb.cz : bb.minz + s0;
-      const bx = horizontal ? bb.minx + s1 : bb.cx;
-      const bz = horizontal ? bb.cz : bb.minz + s1;
-      if (!polyContains(r.polygon, ax, az)) continue;
-      linePos.push(
-        ax, terrain.heightAt(ax, az) + 0.16, az,
-        bx, terrain.heightAt(bx, bz) + 0.16, bz,
-      );
-      lineCol.push(1, 1, 1, 1, 1, 1);
+      const s1 = s0 + 6.5;
+      // Twin lane white dashes offset on left & right carriageways (skipping Jinzhai Underpass open cuts!)
+      for (const laneOff of [-road.widthM * 0.25, road.widthM * 0.25]) {
+        const ax = road.start[0] + ux * s0 + rx * laneOff;
+        const az = road.start[1] + uz * s0 + rz * laneOff;
+        const bx = road.start[0] + ux * s1 + rx * laneOff;
+        const bz = road.start[1] + uz * s1 + rz * laneOff;
+        if (terrain.isInUnderpassCut(ax, az, 6.0) || terrain.isInUnderpassCut(bx, bz, 6.0)) continue;
+        linePos.push(
+          ax, terrain.heightAt(ax, az) + 0.12, az,
+          bx, terrain.heightAt(bx, bz) + 0.12, bz,
+        );
+        lineCol.push(1, 1, 1, 1, 1, 1);
+      }
 
-      // Place anime triple-globe street lamps every 42m along roadside curbs
+      // Place anime triple-globe street lamps every 48m along outer roadside curbs (strictly outside buildings & underpass!)
       if (i % 3 === 0) {
-        const edgeOff = (horizontal ? bb.d : bb.w) * 0.5 + 1.4;
-        const lx = horizontal ? ax : bb.cx + edgeOff;
-        const lz = horizontal ? bb.cz + edgeOff : az;
-        if (!buildings.some((b) => polyContains(b.polygon, lx, lz))) {
+        const edgeOff = road.widthM * 0.5 + 1.8;
+        const lx = road.start[0] + ux * s0 + rx * edgeOff;
+        const lz = road.start[1] + uz * s0 + rz * edgeOff;
+        if (!terrain.isInUnderpassCut(lx, lz, 6.0) && !buildings.some((b) => polyContains(b.polygon, lx, lz))) {
           lampSpots.push([lx, terrain.heightAt(lx, lz), lz]);
         }
       }
       // Sparse anime orange-white traffic cones (Concept Art Image 1 detail!)
       if (i % 9 === 2) {
-        const edgeOff = (horizontal ? bb.d : bb.w) * 0.44;
-        const cx = horizontal ? ax : bb.cx - edgeOff;
-        const cz = horizontal ? bb.cz - edgeOff : az;
-        coneSpots.push([cx, terrain.heightAt(cx, cz), cz]);
+        const edgeOff = road.widthM * 0.44;
+        const cx = road.start[0] + ux * s0 - rx * edgeOff;
+        const cz = road.start[1] + uz * s0 - rz * edgeOff;
+        if (!terrain.isInUnderpassCut(cx, cz, 6.0) && !buildings.some((b) => polyContains(b.polygon, cx, cz))) {
+          coneSpots.push([cx, terrain.heightAt(cx, cz), cz]);
+        }
       }
     }
   }

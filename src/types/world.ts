@@ -47,12 +47,69 @@ export interface RawLabel {
   campus?: string;
 }
 
+export interface OsmRoadSegment {
+  id: string;
+  name: string;
+  highway: string;
+  widthM: number;
+  isBridge: boolean;
+  isTunnel: boolean;
+  layer: number;
+  points: Point2[];
+}
+
+export interface OsmMajorCorridor {
+  id: string;
+  name: string;
+  points: Point2[];
+  widthM: number;
+}
+
+export interface OsmRoadsData {
+  meta: {
+    source?: string;
+    majorCorridors: OsmMajorCorridor[];
+    jinzhai_viaduct?: { points: Point2[]; widthM: number; deckY: number };
+    underpass?: { points: Point2[]; widthM: number };
+  };
+  roads: OsmRoadSegment[];
+}
+
+export interface CampusGateMeta {
+  id: string;
+  name: string;
+  campus: 'east' | 'mid' | 'west';
+  pos: Point2;
+  angle: number;
+}
+
+export interface CampusCourtMeta {
+  id: string;
+  campus: 'east' | 'mid' | 'west';
+  sport: string;
+  polygon: Point2[];
+}
+
 export interface CampusMapData {
   meta?: {
     source?: string;
+    coordinate_system?: string;
+    origin_latlon?: [number, number];
     image_size?: [number, number];
     scale_m_per_px?: number;
     campus_bounds_px?: Record<string, [number, number, number, number]>;
+    yexi_island_center?: Point2;
+    yexi_island_poly?: Point2[];
+    cafe1958_center?: Point2;
+    ai_hill_center?: Point2;
+    ai_hill_poly?: Point2[];
+    jinzhai_viaduct?: { points: Point2[]; widthM: number; deckY: number };
+    hezuohua_viaduct?: { points: Point2[]; widthM: number; deckY: number };
+    jinzhai_underpass?: { points: Point2[]; widthM: number };
+    gates?: CampusGateMeta[];
+    old_north_gate?: { pos: Point2; angle: number };
+    campus_bounds?: { west?: Point2[]; mid?: Point2[]; east?: Point2[] };
+    courts?: CampusCourtMeta[];
   };
   groundRect?: [number, number, number, number];
   world_size_m?: [number, number];
@@ -258,4 +315,6 @@ export interface HudSnapshot {
   buildingCount: number;
   interiorCount: number;
   nearestBoss: { name: string; gpa: number; hpRatio: number; sizeRatio: number; defeated: boolean } | null;
+  elevatorPanel: { currentFloor: number; floors: number[] } | null;
+  elevatorRide: { currentFloor: number; targetFloor: number; direction: 'up' | 'down'; statusText: string } | null;
 }

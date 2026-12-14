@@ -4,6 +4,7 @@ import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { polySignedArea, worldX, worldZ } from '@/world/CoordinateSystem';
+import { createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 export interface BuiltCafe1958 {
   group: THREE.Group;
@@ -23,6 +24,7 @@ export function buildCafe1958(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
+  centerPos?: Point2,
 ): BuiltCafe1958 {
   const group = new THREE.Group();
   group.name = 'ustc1958-east-cafe';
@@ -41,8 +43,8 @@ export function buildCafe1958(
   const rot = -0.044;
   const cs = Math.cos(rot);
   const sn = Math.sin(rot);
-  const cx = worldX(1181.4);
-  const cz = worldZ(571.3);
+  const cx = centerPos ? centerPos[0] : worldX(1181.4);
+  const cz = centerPos ? centerPos[1] : worldZ(571.3);
 
   const toWorld = (u: number, v: number): Point2 => [
     cx + ((u - 552) * cs - (v - 354) * sn) * m,
@@ -67,14 +69,9 @@ export function buildCafe1958(
   const metalCol = 0x4b5563;
   const glassCol = 0x8cd0e8;
 
-  // Floor platform + foundation skirt (prevents floating on East Campus slope)
-  const floorShape = new THREE.Shape();
-  worldPoly.forEach(([x, z], i) => (i === 0 ? floorShape.moveTo(x, -z) : floorShape.lineTo(x, -z)));
-  floorShape.closePath();
+  // Floor platform + foundation skirt (100% solid floor cap, prevents floating on East Campus slope)
   const floorDepth = Math.max(0.45, f + 0.5);
-  const floorGeo = new THREE.ExtrudeGeometry(floorShape, { depth: floorDepth, bevelEnabled: false });
-  floorGeo.rotateX(-Math.PI / 2);
-  floorGeo.translate(0, floorY - floorDepth, 0);
+  const floorGeo = createSolidPrismGeometry(worldPoly, floorY - floorDepth, floorY, { uvScale: 0.25 });
   const floorMesh = new THREE.Mesh(floorGeo, materials.getToon(0xdcd3c2));
   floorMesh.receiveShadow = true;
   materials.addOutline(floorMesh, 28, materials.inkSoftColor);
@@ -282,6 +279,8 @@ export function buildCafe1958(
     addPlanBox(tu, tv, 4, 4, f, f + 0.69, metalCol, false);
     for (const sx of [-18, 18]) {
       addPlanBox(tu + sx, tv, 12, 12, f + 0.42, f + 0.48, darkWoodCol, false);
+      // Solid chair support legs down to cafe floor (ZERO floating seats!)
+      addPlanBox(tu + sx, tv, 3, 3, f, f + 0.42, metalCol, false);
     }
   }
 

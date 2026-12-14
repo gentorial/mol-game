@@ -3,8 +3,9 @@ import type { BuildingInstance, FacadeRefMap, Point2 } from '@/types/world';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ANIME_PALETTE, ToonMaterials } from '@/render/ToonMaterials';
-import { polyContains, transformPolygon } from '@/world/CoordinateSystem';
-import { SIGNATURE_CUSTOM_IDS } from '@/world/landmarks/SignatureLandmarksBuilder';
+import { polyClosestOnBoundary, polyContains, transformPolygon } from '@/world/CoordinateSystem';
+import { isInstancedEastDormHero, SIGNATURE_CUSTOM_IDS } from '@/world/landmarks/SignatureLandmarksBuilder';
+import { createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 interface FacadeProfile {
   pitch: number;
@@ -105,7 +106,12 @@ export function buildCampusFacadeDetails(
   const inkHex = materials.inkColor;
 
   for (const b of buildings) {
-    if (b.hasInterior || SIGNATURE_CUSTOM_IDS.has(b.id) || SIGNATURE_CUSTOM_IDS.has(b.mapId)) continue; // Interior & signature buildings own custom facades
+    if (
+      b.hasInterior ||
+      SIGNATURE_CUSTOM_IDS.has(b.id) ||
+      SIGNATURE_CUSTOM_IDS.has(b.mapId) ||
+      isInstancedEastDormHero(b)
+    ) continue; // Interior, signature & instanced Blender hero buildings own custom facades
     if (b.polygon.length < 3 || b.height < 3.0) continue;
 
     const ref = facadeRefs[b.id] ?? facadeRefs[b.mapId];
@@ -404,13 +410,7 @@ export function buildWestLibraryTower(
   const storeyH = 3.6;
   const towerH = towerFloors * storeyH; // +28.8m (12F total!)
 
-  const shape = new THREE.Shape();
-  ring.forEach(([x, z], i) => (i === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: towerH, bevelEnabled: false });
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, podiumY, 0);
+  const geo = createSolidPrismGeometry(ring, podiumY, podiumY + towerH, { uvScale: 0.14 });
 
   const towerMesh = new THREE.Mesh(geo, materials.getToon(ANIME_PALETTE.librarySand));
   towerMesh.castShadow = true;
@@ -418,10 +418,8 @@ export function buildWestLibraryTower(
   materials.addOutline(towerMesh, 26);
   group.add(towerMesh);
 
-  // Iconic decorative roof crown
-  const crownGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.4, bevelEnabled: false });
-  crownGeo.rotateX(-Math.PI / 2);
-  crownGeo.translate(0, podiumY + towerH, 0);
+  // Iconic decorative roof crown (100% solid roof!)
+  const crownGeo = createSolidPrismGeometry(ring, podiumY + towerH, podiumY + towerH + 1.4, { uvScale: 0.14 });
   const crown = new THREE.Mesh(crownGeo, materials.getToon(0xf6efe2));
   materials.addOutline(crown, 24);
   group.add(crown);
@@ -512,15 +510,37 @@ export function buildCampusSkybridges(
     const b = buildings.find((x) => x.id === idB || x.mapId === idB);
     if (!a || !b) continue;
 
-    const dx = b.center.x - a.center.x;
-    const dz = b.center.z - a.center.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 6 || dist > 110) continue;
+    // Find true closest exterior wall pair between building A and building B so bridges NEVER float in mid-air!
+    let bestD2 = Infinity;
+    let ptA: Point2 = [a.center.x, a.center.z];
+    let ptB: Point2 = [b.center.x, b.center.z];
+    for (const va of a.polygon) {
+      const cp = polyClosestOnBoundary(b.polygon, va[0], va[1]);
+      if (cp.d2 < bestD2) {
+        bestD2 = cp.d2;
+        ptA = va;
+        ptB = [cp.x, cp.z];
+      }
+    }
+    for (const vb of b.polygon) {
+      const cp = polyClosestOnBoundary(a.polygon, vb[0], vb[1]);
+      if (cp.d2 < bestD2) {
+        bestD2 = cp.d2;
+        ptA = [cp.x, cp.z];
+        ptB = vb;
+      }
+    }
 
-    const midX = (a.center.x + b.center.x) * 0.5;
-    const midZ = (a.center.z + b.center.z) * 0.5;
+    const dx = ptB[0] - ptA[0];
+    const dz = ptB[1] - ptA[1];
+    const gap = Math.hypot(dx, dz);
+    if (gap < 1.0 || gap > 55) continue;
+
+    const midX = (ptA[0] + ptB[0]) * 0.5;
+    const midZ = (ptA[1] + ptB[1]) * 0.5;
     const deckY = Math.max(a.baseY, b.baseY) + 5.2; // 2F elevated bridge with clear roadway underneath!
-    const bridgeLen = Math.max(8, dist * 0.52);
+    // Extend 1.8m cleanly into BOTH building shells so ZERO gap shows at either wall junction!
+    const bridgeLen = gap + 3.6;
     const bridgeW = 3.6;
     const bridgeH = 3.2;
     const rotY = -Math.atan2(dz, dx);

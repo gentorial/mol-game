@@ -123,6 +123,12 @@ export function buildTeach3(
   const whiteConcreteMat = materials.getToon(0xebe7df);
   const graniteStepMat = materials.getTexturedToon('granitePlaza', 1, 1, 0xe4dfd6);
   const asphaltPlazaMat = materials.getTexturedToon('asphaltRoad', 4, 4, 0x868c96);
+  // Crisp bright interior finishes (ceramic tiled floors, wainscot corridor walls, glowing white acoustic ceiling grid)
+  const tileFloorMat = materials.getTexturedToon('interiorTileFloor', 1, 1, 0xfaf8f2, { doubleSide: true });
+  const wainscotWallMat = materials.getTexturedToon('interiorWainscotWall', 1, 1, 0xffffff);
+  const ceilingMat = materials.getTexturedToon('interiorCeilingGrid', 1, 1, 0xffffff, { doubleSide: true }).clone();
+  ceilingMat.emissive.setHex(0xf2f5fb);
+  ceilingMat.emissiveIntensity = 0.28;
 
   const bA = teach3Buildings.find((b) => b.id === 'teach3a') ?? teach3Buildings[0];
   const bC = teach3Buildings.find((b) => b.id === 'teach3c') ?? bA;
@@ -149,7 +155,7 @@ export function buildTeach3(
       ? [bC.center.x, bC.center.z]
       : [-860, -80];
 
-  const makeStairHole = (pt: Point2, hw = 1.8, hd = 2.3): Point2[] => [
+  const makeStairHole = (pt: Point2, hw = 1.35, hd = 1.75): Point2[] => [
     [pt[0] - hw, pt[1] - hd],
     [pt[0] + hw, pt[1] - hd],
     [pt[0] + hw, pt[1] + hd],
@@ -191,7 +197,9 @@ export function buildTeach3(
     let bestHole = makeStairHole(bestCenter);
     if (!bestHole.every(([x, z]) => polyContains(constrainPoly, x, z)) || overlapsRoom(bestHole)) {
       const offsets: Point2[] = [
-        [0, -4.2], [0, 4.2], [-4.2, 0], [4.2, 0],
+        [0, -2.0], [0, 2.0], [-2.0, 0], [2.0, 0],
+        [-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5],
+        [0, -4.0], [0, 4.0], [-4.0, 0], [4.0, 0],
         [-5, -5], [5, -5], [-5, 5], [5, 5],
         [-8, 0], [8, 0], [0, -8], [0, 8],
       ];
@@ -208,7 +216,33 @@ export function buildTeach3(
     return { center: bestCenter, hole: bestHole };
   };
 
-  // Helper: build all interior classroom walls & furniture for a room list inside an active shell polygon
+  // Helper: bright suspended acoustic ceiling + instanced Blender LED lights in corridors/foyers
+  const addCeilingAndCorridorLights = (
+    shellOuter: Point2[],
+    y1: number,
+    holes: Point2[][],
+    rooms: NonNullable<Teach3PlansData['AB'][number]['rooms']>,
+  ) => {
+    builder.addPolySlab(shellOuter, y1 - 0.16, 0.04, 0xf7f8fb, holes, false, ceilingMat);
+    const roomPolys = rooms
+      .map((r) => (r as { p?: Point2[] }).p ?? r.poly ?? r.polygon ?? [])
+      .filter((pts) => pts.length >= 3)
+      .map(transformPolygon);
+    const bb = polyBBox(shellOuter);
+    const step = 5.4;
+    let placed = 0;
+    for (let x = bb.minx + 2.6; x < bb.maxx - 2.0 && placed < 16; x += step) {
+      for (let z = bb.minz + 2.6; z < bb.maxz - 2.0 && placed < 16; z += step) {
+        if (!polyContains(shellOuter, x, z)) continue;
+        if (holes.some((h) => polyContains(h, x, z))) continue;
+        if (roomPolys.some((rp) => polyContains(rp, x, z))) continue;
+        builder.addLedProp(x, y1 - 0.21, z, 0, 1.05);
+        placed++;
+      }
+    }
+  };
+
+  // Helper: build all interior classroom walls, wooden doors & door-safe furniture for a room list inside a shell
   const buildRoomsForShell = (
     rooms: NonNullable<Teach3PlansData['AB'][number]['rooms']>,
     shellOuter: Point2[],
@@ -218,13 +252,18 @@ export function buildTeach3(
     floorH: number,
     floorsLen: number,
     isCWing: boolean,
+    extraDoorPos?: Point2,
   ) => {
-    for (const rm of rooms) {
-      const rawPts = (rm as { p?: Point2[] }).p ?? rm.poly ?? rm.polygon ?? [];
-      if (rawPts.length < 3) continue;
-      const rPoly = transformPolygon(rawPts);
-      const rCenter = polyCentroid(rPoly);
-      if (!polyContains(shellOuter, rCenter[0], rCenter[1])) continue;
+    const parsedRooms = rooms
+      .map((rm) => {
+        const rawPts = (rm as { p?: Point2[] }).p ?? rm.poly ?? rm.polygon ?? [];
+        const rPoly = rawPts.length >= 3 ? transformPolygon(rawPts) : [];
+        return { rm, rPoly, rCenter: rPoly.length >= 3 ? polyCentroid(rPoly) : ([0, 0] as Point2) };
+      })
+      .filter((item) => item.rPoly.length >= 3 && polyContains(shellOuter, item.rCenter[0], item.rCenter[1]));
+
+    for (let idx = 0; idx < parsedRooms.length; idx++) {
+      const { rm, rPoly, rCenter } = parsedRooms[idx];
       const rName = rm.name ?? rm.id ?? '';
 
       if (rName === '3A101') {
@@ -233,6 +272,8 @@ export function buildTeach3(
 
       let bestDoorEdge = -1;
       let bestDoorScore = -Infinity;
+      let bestDoorNormal: Point2 = [0, 1];
+      let bestDoorMid: Point2 | undefined = extraDoorPos && polyContains(rPoly, extraDoorPos[0], extraDoorPos[1]) ? extraDoorPos : undefined;
       const interiorEdges: number[] = [];
 
       for (let i = 0; i < rPoly.length; i++) {
@@ -245,9 +286,25 @@ export function buildTeach3(
         const dOuter = Math.sqrt(polyClosestOnBoundary(shellOuter, mx, mz).d2);
         if (dOuter < 0.85) continue;
         interiorEdges.push(i);
-        if (segLen > bestDoorScore) {
-          bestDoorScore = segLen;
+
+        // Compute normal pointing OUT of this room (toward corridor)
+        let nx = -(b[1] - a[1]) / segLen;
+        let nz = (b[0] - a[0]) / segLen;
+        if (polyContains(rPoly, mx + nx * 0.45, mz + nz * 0.45)) {
+          nx = -nx;
+          nz = -nz;
+        }
+        const outX = mx + nx * 1.35;
+        const outZ = mz + nz * 1.35;
+        const opensToCorridor =
+          polyContains(shellOuter, outX, outZ) &&
+          !parsedRooms.some((other, oi) => oi !== idx && polyContains(other.rPoly, outX, outZ));
+        const score = segLen + (opensToCorridor ? 200 : 0);
+        if (score > bestDoorScore) {
+          bestDoorScore = score;
           bestDoorEdge = i;
+          bestDoorNormal = [nx, nz];
+          bestDoorMid = [mx, mz];
         }
       }
 
@@ -256,32 +313,27 @@ export function buildTeach3(
         const b = rPoly[(i + 1) % rPoly.length];
         const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const openings: WallOpening[] = [];
-        if (i === bestDoorEdge && segLen > 1.5) {
-          const dw = Math.min(1.55, segLen * 0.42);
+        if (i === bestDoorEdge && segLen > 1.4) {
+          const dw = Math.min(1.36, segLen * 0.42);
+          const doorScale = Math.min(1.14, Math.max(0.88, dw / 1.16));
+          const doorTop = Math.min(floorH - 0.32, 2.48 * doorScale);
           const mid = segLen * 0.5;
-          openings.push({ start: mid - dw * 0.5, end: mid + dw * 0.5, bottom: 0, top: 2.3, kind: 'door' });
+          openings.push({ start: mid - dw * 0.5, end: mid + dw * 0.5, bottom: 0, top: doorTop, kind: 'door' });
+          const mx = (a[0] + b[0]) * 0.5;
+          const mz = (a[1] + b[1]) * 0.5;
+          builder.addDoorProp(mx, y0, mz, Math.atan2(bestDoorNormal[0], bestDoorNormal[1]), doorScale);
         }
-        builder.addWallWithOpenings(a, b, y0, y1, intThick, ANIME_PALETTE.interiorWall, openings);
+        builder.addWallWithOpenings(a, b, y0, y1, intThick, ANIME_PALETTE.interiorWall, openings, wainscotWallMat);
       }
 
       if (f <= 2) {
-        builder.addClassroomFurniture(rPoly, y0, rName);
+        builder.addClassroomFurniture(rPoly, y0, rName, floorH, bestDoorMid);
+      } else if (rName) {
+        builder.addRoomSign(rCenter[0], y0 + 2.55, rCenter[1], rName);
       }
-
-      if (isCWing && f < floorsLen - 1 && /3C[12]0[1-4]/.test(rName)) {
-        const rbb = polyBBox(rPoly);
-        const is01 = rName.endsWith('01');
-        const sx = is01 ? rbb.maxx + 1.8 : rbb.minx - 1.8;
-        const sz = is01 ? rbb.minz - 1.2 : rbb.cz;
-        builder.addSwitchbackStair(sx, sz, 2.4, 3.8, y0, floorH, is01 ? Math.PI * 0.25 : 0);
-        const guardRail = new THREE.Mesh(
-          new THREE.BoxGeometry(2.6, 0.95, 0.12),
-          materials.getToon(ANIME_PALETTE.teachCream),
-        );
-        guardRail.position.set(sx, y0 + floorH * 0.5 + 0.45, sz + 1.9);
-        materials.addOutline(guardRail, 25);
-        builder.group.add(guardRail);
-      }
+      // Note: 3C uses its full-height grounded interior stairwell (stairC) rather than ungrounded floating mid-air exterior stairs!
+      void isCWing;
+      void floorsLen;
     }
   };
 
@@ -331,7 +383,18 @@ export function buildTeach3(
     const y0 = baseAB;
     const y1 = baseAB + floorH_AB;
     const bb = polyBBox(shell);
-    builder.addPolySlab(shell, y0, 0.22, ANIME_PALETTE.interiorCorridor, []);
+    builder.addPolySlab(shell, y0, 0.22, ANIME_PALETTE.interiorCorridor, [], true, tileFloorMat);
+
+    // Bright acoustic ceiling grid + corridor LEDs (cut stairwell cutout!)
+    const stairHole1F = is3A ? stairA.hole : stairB.hole;
+    const holes1F = stairHole1F.every(([x, z]) => polyContains(shell, x, z)) ? [stairHole1F] : [];
+    addCeilingAndCorridorLights(shell, y1, holes1F, abFloors[0].rooms ?? []);
+
+    // CRITICAL ROOF FIX for 3B 1F: 3B103 is 1-story only (no 2F walls above it!), so cap 3B 1F
+    // flush right on top of its 1F walls (0.03m below AB[1]'s 2F tiled floor to prevent z-fighting!)
+    if (!is3A) {
+      builder.addPolySlab(shell, y1 - 0.03, 0.16, 0x706c66, holes1F, true);
+    }
 
     // Locate the breezeway-facing end wall (`seA -> nwA` for 3A, `nwB -> seB` for 3B) for real entrances!
     const targetA = is3A ? split1F.seA : split1F.nwB;
@@ -339,6 +402,10 @@ export function buildTeach3(
     let breezewayDoorEdge = -1;
     let extraDoorEdge = -1;
     let bestExtra = -Infinity;
+    const rooms1FPolys = (abFloors[0].rooms ?? [])
+      .map((r) => (r as { p?: Point2[] }).p ?? r.poly ?? r.polygon ?? [])
+      .filter((pts) => pts.length >= 3)
+      .map(transformPolygon);
 
     for (let i = 0; i < shell.length; i++) {
       const a = shell[i];
@@ -351,9 +418,20 @@ export function buildTeach3(
       }
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 4.0) continue;
+      const mx = (a[0] + b[0]) * 0.5;
       const mz = (a[1] + b[1]) * 0.5;
-      // 3A gets North Yingcai Road portico; 3B gets West courtyard entrance
-      const score = is3A ? (bb.cz - mz) * 1.5 + Math.min(len, 12) * 0.4 : (bb.cx - (a[0] + b[0]) * 0.5) * 1.2 + Math.min(len, 10) * 0.4;
+      let nx = -(b[1] - a[1]) / len;
+      let nz = (b[0] - a[0]) / len;
+      if (polyContains(shell, mx + nx * 0.4, mz + nz * 0.4)) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const inCorridor = !rooms1FPolys.some((rp) => polyContains(rp, mx - nx * 1.8, mz - nz * 1.8));
+      // 3A gets North Yingcai Road portico; 3B gets West courtyard entrance (strongly prefer corridor!)
+      const baseScore = is3A
+        ? (bb.cz - mz) * 1.5 + Math.min(len, 12) * 0.4
+        : (bb.cx - mx) * 1.2 + Math.min(len, 10) * 0.4;
+      const score = baseScore + (inCorridor ? 250 : 0);
       if (score > bestExtra) {
         bestExtra = score;
         extraDoorEdge = i;
@@ -389,6 +467,29 @@ export function buildTeach3(
           nx = -nx;
           nz = -nz;
         }
+        const edgeRotY = -Math.atan2(dz, dx);
+        // Add crisp 3-step granite entrance stairs at exterior ground-facing doors (bridges +0.42m plinth!)
+        if (i === extraDoorEdge) {
+          builder.addEntranceSteps(mx, mz, nx, nz, edgeRotY, doorW, y0, 0.45);
+        }
+        // Add authentic USTC fire hydrant cabinet & stainless water dispenser inside 1F breezeway foyer!
+        if (i === breezewayDoorEdge) {
+          const ux = dx / segLen;
+          const uz = dz / segLen;
+          const inFaceRot = Math.atan2(-nx, -nz);
+          builder.addHydrantProp(
+            mx - nx * 0.24 + ux * (doorW * 0.5 + 0.85),
+            y0 + 1.18,
+            mz - nz * 0.24 + uz * (doorW * 0.5 + 0.85),
+            inFaceRot,
+          );
+          builder.addDispenserProp(
+            mx - nx * 0.42 - ux * (doorW * 0.5 + 0.95),
+            y0,
+            mz - nz * 0.42 - uz * (doorW * 0.5 + 0.95),
+            inFaceRot,
+          );
+        }
         builder.addRoomSign(
           mx + nx * 0.35,
           y0 + 3.15,
@@ -404,7 +505,8 @@ export function buildTeach3(
         );
       }
 
-      builder.addWallWithOpenings(a, b, y0, y1, extThick, 0x8f7a68, openings, pebbleMat);
+      // Cap 1F exterior walls 0.16m below y1 so 1F breezeway walls NEVER poke through the 2F skybridge tiled floor!
+      builder.addWallWithOpenings(a, b, y0, y1 - 0.16, extThick, 0x8f7a68, openings, pebbleMat);
     }
 
     buildRoomsForShell(abFloors[0].rooms ?? [], shell, 0, y0, y1, floorH_AB, abFloors.length, false);
@@ -413,9 +515,9 @@ export function buildTeach3(
   buildFirstFloorShell(split1F.outer1F_A, true);
   buildFirstFloorShell(split1F.outer1F_B, false);
 
-  // Dual 1F->2F interior staircases: 3A main stair AND 3B independent stair!
-  builder.addSwitchbackStair(stairA.center[0], stairA.center[1], 3.3, 4.3, baseAB, floorH_AB, 0);
-  builder.addSwitchbackStair(stairB.center[0], stairB.center[1], 3.1, 4.0, baseAB, floorH_AB, 0);
+  // Dual 1F->2F interior staircases sized cleanly inside the 2.70m x 3.50m stairwell cutouts!
+  builder.addSwitchbackStair(stairA.center[0], stairA.center[1], 2.64, 3.44, baseAB, floorH_AB, 0);
+  builder.addSwitchbackStair(stairB.center[0], stairB.center[1], 2.64, 3.44, baseAB, floorH_AB, 0);
 
   // =========================================================================
   // PART 1B: PHOTO-VERIFIED BREEZEWAY LANDMARKS (Columns, Steps, Duty Booth,
@@ -612,58 +714,88 @@ export function buildTeach3(
     builder.addWallWithOpenings(atticBackA, atticBackB, y5Base, y5Top + 0.55, 0.26, 0x8f7a68, [], pebbleMat);
 
     // ICONIC CANTILEVERED TRIANGULAR CONCRETE A-FRAME ARCH CROWN (centered right over the 2 giant white columns!)
-    // Note: in crownGroup local space with rotFront, -Z points OUTWARD (+outNormal toward SE plaza camera)!
+    // Mount Blender 5.3 high-poly beveled A-frame gable + cantilevered 5F balcony (keeping 2F-5F interiors 100% open!)
     const crownGroup = new THREE.Group();
     crownGroup.position.set(
-      frontMid[0] + outNormal[0] * 1.15,
+      frontMid[0] + outNormal[0] * 0.25,
       y5Base,
-      frontMid[1] + outNormal[1] * 1.15,
+      frontMid[1] + outNormal[1] * 0.25,
     );
     crownGroup.rotation.y = rotFront;
 
-    // Cantilevered trapezoidal 5F balcony ledge right below the triangular arch (crisp light-grey concrete!)
-    const balcFloor = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 2.3), lightConcreteCrownMat);
-    balcFloor.position.set(0, 0.15, 0);
-    balcFloor.castShadow = true;
-    materials.addOutline(balcFloor, 24);
-    crownGroup.add(balcFloor);
-    const balcParapet = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.05, 0.34), lightConcreteCrownMat);
-    balcParapet.position.set(0, 0.85, -0.98);
-    balcParapet.castShadow = true;
-    materials.addOutline(balcParapet, 24);
-    crownGroup.add(balcParapet);
+    const skybridgeHero = models?.get('teach3_skybridge_hero');
+    let mountedBlenderCrown = false;
+    if (skybridgeHero) {
+      const crownParts = new THREE.Group();
+      const balconyParts = new THREE.Group();
+      skybridgeHero.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        if (obj.name.startsWith('Gable')) {
+          crownParts.add(obj.clone(true));
+        } else if (obj.name.startsWith('Balcony5F')) {
+          balconyParts.add(obj.clone(true));
+        }
+      });
+      if (crownParts.children.length > 0) {
+        // Align Blender front (-Y -> +Z = +5.4) with crownGroup outward (-Z) via rotY = PI
+        const balcWrap = new THREE.Group();
+        balcWrap.rotation.y = Math.PI;
+        balconyParts.position.set(0, -13.52, -5.4);
+        balcWrap.add(balconyParts);
+        crownGroup.add(balcWrap);
 
-    // Monumental inverted-V triangular concrete A-frame rafters + central vertical spine + horizontal tie!
-    const archBaseY = floorH_AB + 0.15;
-    const archPeakH = 4.1;
-    const halfSpan = 3.8;
-    const rafterLen = Math.hypot(halfSpan, archPeakH) + 0.45;
-    const rafterAng = Math.atan2(archPeakH, halfSpan);
-    for (const side of [-1, 1]) {
-      const rafter = new THREE.Mesh(new THREE.BoxGeometry(rafterLen, 0.72, 1.35), lightConcreteCrownMat);
-      rafter.position.set(side * halfSpan * 0.5, archBaseY + archPeakH * 0.5, -0.35);
-      rafter.rotation.z = -side * rafterAng;
-      rafter.castShadow = true;
-      materials.addOutline(rafter, 22);
-      crownGroup.add(rafter);
+        const gableWrap = new THREE.Group();
+        gableWrap.rotation.y = Math.PI;
+        gableWrap.position.y = floorH_AB + 0.55;
+        crownParts.position.set(0, -16.50, -5.4);
+        gableWrap.add(crownParts);
+        crownGroup.add(gableWrap);
+        mountedBlenderCrown = true;
+      }
     }
-    // Central vertical concrete pier inside the triangle + apex fin cap
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.42, archPeakH + 0.55, 1.15), lightConcreteCrownMat);
-    spine.position.set(0, archBaseY + archPeakH * 0.5 + 0.1, -0.35);
-    spine.castShadow = true;
-    materials.addOutline(spine, 22);
-    crownGroup.add(spine);
-    const apexFin = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.45, 1.45), lightConcreteCrownMat);
-    apexFin.position.set(0, archBaseY + archPeakH + 0.35, -0.35);
-    apexFin.castShadow = true;
-    materials.addOutline(apexFin, 22);
-    crownGroup.add(apexFin);
-    // Horizontal crossbeam tying the A-frame legs
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 1.9, 0.46, 0.9), lightConcreteCrownMat);
-    tie.position.set(0, archBaseY + 0.28, -0.35);
-    tie.castShadow = true;
-    materials.addOutline(tie, 22);
-    crownGroup.add(tie);
+
+    if (!mountedBlenderCrown) {
+      // Fallback procedural 5F balcony + triangular concrete A-frame crown
+      const balcFloor = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 2.3), lightConcreteCrownMat);
+      balcFloor.position.set(0, 0.15, -0.9);
+      balcFloor.castShadow = true;
+      materials.addOutline(balcFloor, 24);
+      crownGroup.add(balcFloor);
+      const balcParapet = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.05, 0.34), lightConcreteCrownMat);
+      balcParapet.position.set(0, 0.85, -1.88);
+      balcParapet.castShadow = true;
+      materials.addOutline(balcParapet, 24);
+      crownGroup.add(balcParapet);
+
+      const archBaseY = floorH_AB + 0.15;
+      const archPeakH = 4.1;
+      const halfSpan = 3.8;
+      const rafterLen = Math.hypot(halfSpan, archPeakH) + 0.45;
+      const rafterAng = Math.atan2(archPeakH, halfSpan);
+      for (const side of [-1, 1]) {
+        const rafter = new THREE.Mesh(new THREE.BoxGeometry(rafterLen, 0.72, 1.35), lightConcreteCrownMat);
+        rafter.position.set(side * halfSpan * 0.5, archBaseY + archPeakH * 0.5, -1.25);
+        rafter.rotation.z = -side * rafterAng;
+        rafter.castShadow = true;
+        materials.addOutline(rafter, 22);
+        crownGroup.add(rafter);
+      }
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.42, archPeakH + 0.55, 1.15), lightConcreteCrownMat);
+      spine.position.set(0, archBaseY + archPeakH * 0.5 + 0.1, -1.25);
+      spine.castShadow = true;
+      materials.addOutline(spine, 22);
+      crownGroup.add(spine);
+      const apexFin = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.45, 1.45), lightConcreteCrownMat);
+      apexFin.position.set(0, archBaseY + archPeakH + 0.35, -1.25);
+      apexFin.castShadow = true;
+      materials.addOutline(apexFin, 22);
+      crownGroup.add(apexFin);
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(halfSpan * 1.9, 0.46, 0.9), lightConcreteCrownMat);
+      tie.position.set(0, archBaseY + 0.28, -1.25);
+      tie.castShadow = true;
+      materials.addOutline(tie, 22);
+      crownGroup.add(tie);
+    }
 
     breezewayGroup.add(crownGroup);
 
@@ -691,7 +823,12 @@ export function buildTeach3(
     if (stairA.hole.every(([x, z]) => polyContains(outer, x, z))) holes.push(stairA.hole);
     if (f === 1 && stairB.hole.every(([x, z]) => polyContains(outer, x, z))) holes.push(stairB.hole);
 
-    builder.addPolySlab(outer, y0, 0.22, ANIME_PALETTE.interiorFloor, holes);
+    builder.addPolySlab(outer, y0, 0.22, ANIME_PALETTE.interiorFloor, holes, true, tileFloorMat);
+
+    // Bright white acoustic ceiling + corridor LEDs on every upper floor
+    const ceilHoles =
+      f < abFloors.length - 1 && stairA.hole.every(([x, z]) => polyContains(outer, x, z)) ? [stairA.hole] : [];
+    addCeilingAndCorridorLights(outer, y1, ceilHoles, fd.rooms ?? []);
 
     // Build exterior facade walls — on 2F (f===1), render the recessed bridge spanning the breezeway
     // as a CRISP WHITE CONCRETE WAIST-HIGH PARAPET (1.18m) + OPEN GALLERY ABOVE (matching the real photo!)
@@ -703,7 +840,7 @@ export function buildTeach3(
 
       const mx = (a[0] + b[0]) * 0.5;
       const mz = (a[1] + b[1]) * 0.5;
-      const is2FBridgeSide = f === 1 && segLen > 14.0 && polyContains(split1F.breezewayQuad, mx, mz);
+      const is2FBridgeSide = f === 1 && segLen > 9.5 && polyContains(split1F.breezewayQuad, mx, mz);
 
       if (is2FBridgeSide) {
         // Off-white painted concrete bridge fascia + waist-high parapet (open gallery above!) + thin dark handrail
@@ -722,9 +859,9 @@ export function buildTeach3(
       }
     }
 
-    // 3A interior staircase continuing up to 5F
+    // 3A interior staircase continuing up to 5F (strictly aligned inside 2.70m x 3.50m floor hole!)
     if (f < abFloors.length - 1 && polyContains(outer, stairA.center[0], stairA.center[1])) {
-      builder.addSwitchbackStair(stairA.center[0], stairA.center[1], 3.3, 4.3, y0, floorH_AB, 0);
+      builder.addSwitchbackStair(stairA.center[0], stairA.center[1], 2.64, 3.44, y0, floorH_AB, 0);
     }
 
     buildRoomsForShell(fd.rooms ?? [], outer, f, y0, y1, floorH_AB, abFloors.length, false);
@@ -733,11 +870,12 @@ export function buildTeach3(
     if (f === abFloors.length - 1) {
       builder.addPolySlab(outer, y1 + 0.24, 0.26, ANIME_PALETTE.roofSlate, [], true);
     } else if (f === 1) {
-      // Exact polygon roof cap over 3B 2F (never overhanging the courtyard between 3B102 and 3B103!)
-      builder.addPolySlab(split1F.outer1F_B, y1 + 0.16, 0.22, 0x706c66, [], true);
+      // Exact 2F outer polygon roof cap: covers 3B 2F flush on top of its 2F walls and NEVER floats over 1F-only 3B103!
+      const capHoles2F = stairA.hole.every(([x, z]) => polyContains(outer, x, z)) ? [stairA.hole] : [];
+      builder.addPolySlab(outer, y1 - 0.03, 0.16, 0x706c66, capHoles2F, true);
     } else if (f === 3) {
-      // 4F east-west wing roof slab (where 5F does not cover the right wing!)
-      builder.addPolySlab(outer, y1 + 0.22, 0.22, 0x746d66, holes, true);
+      // 4F east-west wing roof slab (0.03m below 5F tiled floor so 5F stays clean while 4F wing roof is sealed!)
+      builder.addPolySlab(outer, y1 - 0.03, 0.16, 0x746d66, holes, true);
     }
   }
 
@@ -759,21 +897,51 @@ export function buildTeach3(
       const outerBB = polyBBox(outer);
 
       const holes = f > 0 && stairC.hole.every(([x, z]) => polyContains(outer, x, z)) ? [stairC.hole] : [];
-      builder.addPolySlab(outer, y0, 0.22, f === 0 ? ANIME_PALETTE.interiorCorridor : ANIME_PALETTE.interiorFloor, holes);
+      builder.addPolySlab(outer, y0, 0.22, f === 0 ? ANIME_PALETTE.interiorCorridor : ANIME_PALETTE.interiorFloor, holes, true, tileFloorMat);
 
+      const cCeilHoles = f < cFloors.length - 1 && stairC.hole.every(([x, z]) => polyContains(outer, x, z)) ? [stairC.hole] : [];
+      addCeilingAndCorridorLights(outer, y1, cCeilHoles, fd.rooms ?? []);
+
+      // Pick a corridor-opening ground entrance (NEVER cutting straight into the back of a 3C classroom!)
       let southDoorEdge = -1;
+      let southDoorFrac = 0.5;
       let bestSouth = -Infinity;
+      let cGroundDoorPos: Point2 | undefined;
       if (f === 0) {
+        const cRoomPolys0 = (fd.rooms ?? [])
+          .map((r) => (r as { p?: Point2[] }).p ?? r.poly ?? r.polygon ?? [])
+          .filter((pts) => pts.length >= 3)
+          .map(transformPolygon);
+
         for (let i = 0; i < outer.length; i++) {
           const a = outer[i];
           const b = outer[(i + 1) % outer.length];
           const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          if (len < 3.6) continue;
-          const mz = (a[1] + b[1]) * 0.5;
-          const sScore = (mz - outerBB.cz) * 1.5 + Math.min(len, 14) * 0.4;
-          if (sScore > bestSouth) {
-            bestSouth = sScore;
-            southDoorEdge = i;
+          if (len < 3.4) continue;
+          const dx = b[0] - a[0];
+          const dz = b[1] - a[1];
+          let nx = -dz / len;
+          let nz = dx / len;
+          const emx = (a[0] + b[0]) * 0.5;
+          const emz = (a[1] + b[1]) * 0.5;
+          if (polyContains(outer, emx + nx * 0.5, emz + nz * 0.5)) {
+            nx = -nx;
+            nz = -nz;
+          }
+          const fracs = len >= 9 ? [0.5, 0.25, 0.75] : [0.5];
+          for (const frac of fracs) {
+            const px = a[0] + dx * frac;
+            const pz = a[1] + dz * frac;
+            const inX = px - nx * 1.85;
+            const inZ = pz - nz * 1.85;
+            const landsInCorridor =
+              polyContains(outer, inX, inZ) && !cRoomPolys0.some((rp) => polyContains(rp, inX, inZ));
+            const sScore = (landsInCorridor ? 500 : 0) + (pz - outerBB.cz) * 1.4 + Math.min(len, 14) * 0.35;
+            if (sScore > bestSouth) {
+              bestSouth = sScore;
+              southDoorEdge = i;
+              southDoorFrac = frac;
+            }
           }
         }
       }
@@ -786,21 +954,35 @@ export function buildTeach3(
 
         let openings = BlueprintBuilder.makeFacadeWindows(segLen, floorH_C, 0.92, 0.52);
         if (f === 0 && i === southDoorEdge) {
-          const doorW = Math.min(3.4, segLen * 0.48);
-          const mid = segLen * 0.5;
+          const doorW = Math.min(3.4, segLen * 0.42);
+          const mid = Math.max(doorW * 0.5 + 0.4, Math.min(segLen - doorW * 0.5 - 0.4, segLen * southDoorFrac));
           openings = openings.filter((o) => o.end < mid - doorW * 0.65 || o.start > mid + doorW * 0.65);
           openings.push({ start: mid - doorW * 0.5, end: mid + doorW * 0.5, bottom: 0, top: 2.75, kind: 'door' });
-          const mx = (a[0] + b[0]) * 0.5;
-          const mz = (a[1] + b[1]) * 0.5;
           const dx = b[0] - a[0];
           const dz = b[1] - a[1];
+          const ux = dx / segLen;
+          const uz = dz / segLen;
+          const mx = a[0] + ux * mid;
+          const mz = a[1] + uz * mid;
           let nx = -dz / segLen;
           let nz = dx / segLen;
           if (polyContains(outer, mx + nx * 0.5, mz + nz * 0.5)) {
             nx = -nx;
             nz = -nz;
           }
-          cEntrancePos = new THREE.Vector3(mx + nx * 5.2, baseC + 0.15, mz + nz * 5.2);
+          cGroundDoorPos = [mx - nx * 0.8, mz - nz * 0.8];
+          const edgeRotY = -Math.atan2(dz, dx);
+          builder.addEntranceSteps(mx, mz, nx, nz, edgeRotY, doorW, y0, 0.45);
+          builder.addHydrantProp(
+            mx - nx * 0.24 + ux * (doorW * 0.5 + 0.8),
+            y0 + 1.18,
+            mz - nz * 0.24 + uz * (doorW * 0.5 + 0.8),
+            Math.atan2(-nx, -nz),
+          );
+          const spawnX = mx + nx * 5.2;
+          const spawnZ = mz + nz * 5.2;
+          const spawnY = Math.max(terrain ? terrain.heightAt(spawnX, spawnZ) : baseC - 0.35, baseC - 0.35) + 0.18;
+          cEntrancePos = new THREE.Vector3(spawnX, spawnY, spawnZ);
           builder.addRoomSign(mx + nx * 1.2, y0 + 3.4, mz + nz * 1.2, '第三教学楼 3C 入口', '#694a3c');
         }
         builder.addWallWithOpenings(a, b, y0, y1, extThick, 0x8f7a68, openings, pebbleMat);
@@ -808,10 +990,10 @@ export function buildTeach3(
       }
 
       if (f < cFloors.length - 1 && polyContains(outer, stairC.center[0], stairC.center[1])) {
-        builder.addSwitchbackStair(stairC.center[0], stairC.center[1], 3.3, 4.3, y0, floorH_C, 0);
+        builder.addSwitchbackStair(stairC.center[0], stairC.center[1], 2.64, 3.44, y0, floorH_C, 0);
       }
 
-      buildRoomsForShell(fd.rooms ?? [], outer, f, y0, y1, floorH_C, cFloors.length, true);
+      buildRoomsForShell(fd.rooms ?? [], outer, f, y0, y1, floorH_C, cFloors.length, true, cGroundDoorPos);
 
       if (f === cFloors.length - 1) {
         builder.addPolySlab(outer, y1 + 0.24, 0.26, 0x746d66, [], true);

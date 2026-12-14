@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { BuildingInstance, Point2, QuestHudInfo, TeleportLocation } from '@/types/world';
+import type { BuildingInstance, OsmRoadsData, Point2, QuestHudInfo, TeleportLocation } from '@/types/world';
 
 interface FullMapModalProps {
   buildings: BuildingInstance[];
   waterPolys: Array<{ id: string; name: string; polygon: Point2[] }>;
+  osmRoads?: OsmRoadsData | null;
   teleports: TeleportLocation[];
   playerX: number;
   playerZ: number;
@@ -13,12 +14,12 @@ interface FullMapModalProps {
 }
 
 /**
- * Interactive Full 3-Campus Map & Fast-Travel Modal ([M]).
- * Cleanly replaces the old developer teleport drawer!
+ * Interactive Full 3-Campus Map & Fast-Travel Modal ([M]) rendered from real OSM roads & buildings!
  */
 export function FullMapModal({
   buildings,
   waterPolys,
+  osmRoads,
   teleports,
   playerX,
   playerZ,
@@ -41,31 +42,40 @@ export function FullMapModal({
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Map bounds spanning West (-1320) -> East (+1320), North (-600) -> South (+760)
-    const minX = -1320;
-    const maxX = 1320;
-    const minZ = -620;
-    const maxZ = 760;
+    // Real GPS Map bounds with generous framing margin so labels & East dorms NEVER clip edges!
+    const minX = -1155;
+    const maxX = 1100;
+    const minZ = -630;
+    const maxZ = 565;
     const sx = (wx: number) => ((wx - minX) / (maxX - minX)) * w;
     const sy = (wz: number) => ((wz - minZ) / (maxZ - minZ)) * h;
 
     ctx.fillStyle = '#eaf3e2';
     ctx.fillRect(0, 0, w, h);
 
-    // Campus divider hints (Feixi Rd & Jinzhai Viaduct)
-    ctx.strokeStyle = 'rgba(72, 92, 114, 0.28)';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(sx(292), sy(682));
-    ctx.lineTo(sx(693), sy(-590));
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(100, 116, 134, 0.22)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(sx(-310), sy(520));
-    ctx.lineTo(sx(-280), sy(-560));
-    ctx.stroke();
+    // Real OSM road network & curved Jinzhai Viaduct!
+    if (osmRoads?.roads?.length) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const rd of osmRoads.roads) {
+        if (rd.points.length < 2) continue;
+        ctx.beginPath();
+        rd.points.forEach(([x, z], i) => {
+          if (i === 0) ctx.moveTo(sx(x), sy(z));
+          else ctx.lineTo(sx(x), sy(z));
+        });
+        const isMajor = rd.widthM >= 14;
+        ctx.strokeStyle = rd.isTunnel
+          ? 'rgba(130, 88, 195, 0.58)'
+          : isMajor
+            ? 'rgba(66, 78, 96, 0.55)'
+            : 'rgba(132, 142, 152, 0.36)';
+        ctx.lineWidth = isMajor ? 3.2 : 1.0;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Water bodies
     ctx.fillStyle = '#79c2ea';
@@ -95,13 +105,21 @@ export function FullMapModal({
       ctx.stroke();
     }
 
-    // Campus zone headers
-    ctx.fillStyle = 'rgba(35, 45, 62, 0.72)';
-    ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+    // Campus zone headers inside the top margin band (ZERO clipping!)
+    ctx.font = 'bold 13px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('西校区 (West)', sx(-830), 26);
-    ctx.fillText('中校区 (Mid)', sx(95), 26);
-    ctx.fillText('东校区 (East)', sx(910), 26);
+    ctx.textBaseline = 'middle';
+    for (const [label, wx] of [
+      ['西校区 (West)', -660],
+      ['中校区 (Mid)', 65],
+      ['东校区 (East)', 650],
+    ] as const) {
+      const lx = sx(wx);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+      ctx.fillRect(lx - 52, 9, 104, 22);
+      ctx.fillStyle = '#232d3e';
+      ctx.fillText(label, lx, 20);
+    }
 
     // Quest Star
     if (quest?.active) {
@@ -130,7 +148,7 @@ export function FullMapModal({
     ctx.arc(px, py, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-  }, [buildings, waterPolys, playerX, playerZ, quest]);
+  }, [buildings, waterPolys, osmRoads, playerX, playerZ, quest]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

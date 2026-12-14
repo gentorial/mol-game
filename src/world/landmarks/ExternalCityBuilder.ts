@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import type { BuildingInstance, TeleportLocation } from '@/types/world';
+import type { BuildingInstance, CampusMapData, OsmRoadsData, Point2, TeleportLocation } from '@/types/world';
 import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { ModelLoader } from '@/render/ModelLoader';
 import { batchStaticGroup } from '@/render/StaticBatcher';
+import { polyContains } from '@/world/CoordinateSystem';
+import { createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 export interface CampusInteractable {
   id: string;
@@ -35,22 +37,22 @@ interface MovingVehicle {
 }
 
 /**
- * Stage 2 & Stage 3 Master Builder:
- *  - Jinzhai Road Elevated Expressway Viaduct (金寨路高架桥: Y-piers, 6-lane box girder,
- *    acoustic noise barriers, green/blue Chinese highway gantries, live cruising traffic!)
- *  - USTC Perimeter Stone-Pier & Wrought-Iron Campus Fences along Huangshan / Feixi / Taihu Roads
- *  - Stylized Hefei Urban Skyline Ring outside campus boundaries (batched InstancedMesh!)
- *  - Campus Micro-Environment: USTC Bus Stops (济慈路×英才路 etc.), Directional Signposts,
- *    Dual Recycling Bins, Sculpted Anime Flowerbeds
- *  - Living Entities: Animated USTC Campus Shuttle Bus, Lecturing Professors, Security Guards,
- *    and Interactive USTC Campus Cats!
+ * Real-GPS External City & Living Entities Builder:
+ *  - Curved multi-segment Jinzhai Road Elevated Viaduct (金寨路高架桥 — exact OSM way/568043833!)
+ *  - Curved Hezuohua South Road Elevated Viaduct (合作化南路高架桥 — exact OSM way/131892088!)
+ *  - 540+ REAL OSM + Overture Maps surrounding Hefei urban skyline buildings (0 fake random boxes!)
+ *  - Real Huangshan Road campus perimeter fences & live boulevard traffic
+ *  - Campus Micro-Environment (USTC bus stops, signposts, bins, flowerbeds) & Living Entities
  */
 export function buildExternalCityAndEntities(
   buildings: BuildingInstance[],
+  cityBuildings: BuildingInstance[],
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  campusMeta?: CampusMapData['meta'],
+  osmRoads?: OsmRoadsData,
 ): BuiltExternalAndEntities {
   const root = new THREE.Group();
   root.name = 'external-city-and-entities';
@@ -58,25 +60,74 @@ export function buildExternalCityAndEntities(
   const interactables: CampusInteractable[] = [];
   const vehicles: MovingVehicle[] = [];
 
-  // 1. 金寨路高架桥 (Jinzhai Road Elevated Viaduct — East↔Mid corridor!)
-  buildJinzhaiViaduct(root, buildings, terrain, materials, physics, models, vehicles, teleports);
+  // 1. Curved Jinzhai Road Elevated Viaduct (exact real OSM curve between Mid & East Campus!)
+  const jzPts = campusMeta?.jinzhai_viaduct?.points ?? [
+    [208, 494],
+    [236, 265],
+    [265, 120],
+    [296, 20],
+    [336, -76],
+    [377, -161],
+    [454, -284],
+    [630, -573],
+  ];
+  buildCurvedViaduct(
+    root,
+    'jinzhai-road-elevated-viaduct',
+    jzPts,
+    campusMeta?.jinzhai_viaduct?.widthM ?? 18.4,
+    Math.max(17.5, campusMeta?.jinzhai_viaduct?.deckY ?? 17.5),
+    buildings,
+    terrain,
+    materials,
+    physics,
+    models,
+    vehicles,
+    teleports,
+    true,
+  );
 
-  // 2. 黄山路车流与校外合肥城市天际线 (Huangshan Rd Traffic + Surrounding Hefei Anime Skyline)
-  buildSurroundingSkylineAndFences(root, terrain, materials, models, vehicles);
+  // 1b. Curved Hezuohua South Road Elevated Viaduct along the West border of West Campus!
+  const hzPts = campusMeta?.hezuohua_viaduct?.points ?? [
+    [-1094, -550],
+    [-1082, -120],
+    [-1068, 240],
+    [-1056, 510],
+  ];
+  if (hzPts.length >= 2) {
+    buildCurvedViaduct(
+      root,
+      'hezuohua-road-elevated-viaduct',
+      hzPts,
+      campusMeta?.hezuohua_viaduct?.widthM ?? 15.6,
+      Math.max(15.0, campusMeta?.hezuohua_viaduct?.deckY ?? 15.0),
+      buildings,
+      terrain,
+      materials,
+      physics,
+      models,
+      vehicles,
+      teleports,
+      false,
+    );
+  }
 
-  // 3. 校内微环境 (济慈路×英才路等公交站、路标指示牌、垃圾桶、立体花坛)
+  // 2. Real OSM+Overture Hefei Surrounding Skyline + Huangshan Road Fences & Traffic
+  buildRealCitySkylineAndFences(root, cityBuildings, terrain, materials, models, vehicles, campusMeta, osmRoads);
+
+  // 3. Campus Micro-Environment
   buildCampusMicroEnvironment(root, buildings, terrain, models, interactables);
 
-  // 4. 校园活体实体 (移动科大校车、教室授课教授、校门/重点楼保安、可互动校猫!)
-  buildCampusEntities(root, buildings, terrain, models, vehicles, interactables);
+  // 4. Campus Living Entities (Shuttle Bus, Guards, Professors, Campus Cats)
+  buildCampusEntities(root, buildings, terrain, models, vehicles, interactables, campusMeta, osmRoads);
 
   // Precompute segment lengths for moving vehicles
   const pathMeta = vehicles.map((v) => {
     const segLens: number[] = [];
     let total = 0;
-    for (let i = 0; i < v.path.length; i++) {
+    for (let i = 0; i < v.path.length - 1; i++) {
       const a = v.path[i];
-      const b = v.path[(i + 1) % v.path.length];
+      const b = v.path[i + 1];
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       segLens.push(L);
       total += L;
@@ -84,12 +135,13 @@ export function buildExternalCityAndEntities(
     return { segLens, total: Math.max(1, total) };
   });
 
-  let shuttleInteractable = interactables.find((it) => it.id === 'shuttle_bus_ride');
+  const shuttleInteractable = interactables.find((it) => it.id === 'shuttle_bus_ride');
 
   const update = (dt: number, _elapsed: number) => {
     for (let vi = 0; vi < vehicles.length; vi++) {
       const v = vehicles[vi];
       const meta = pathMeta[vi];
+      if (meta.segLens.length === 0) continue;
       v.t = (v.t + (v.speed * dt) / meta.total) % 1;
       let dist = v.t * meta.total;
       let idx = 0;
@@ -98,14 +150,13 @@ export function buildExternalCityAndEntities(
         idx++;
       }
       const a = v.path[idx];
-      const b = v.path[(idx + 1) % v.path.length];
+      const b = v.path[idx + 1];
       const L = Math.max(0.01, meta.segLens[idx]);
       const frac = dist / L;
       const x = a[0] + (b[0] - a[0]) * frac;
       const z = a[1] + (b[1] - a[1]) * frac;
       const y = v.useTerrainY ? terrain.heightAt(x, z) + v.yOffset : v.yOffset;
       v.mesh.position.set(x, y, z);
-      // Blender vehicle front is -Y -> +Z in Three.js, so heading (dx, dz) uses atan2(dx, dz)
       v.mesh.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
 
       if (vi === vehicles.length - 1 && shuttleInteractable) {
@@ -119,7 +170,7 @@ export function buildExternalCityAndEntities(
   return { group: root, teleports, interactables, update };
 }
 
-function makeHighwaySign(textTop: string, textBot: string, bg = '#1b7a4a'): THREE.Mesh {
+function makeHighwaySign(textTop: string, textBot: string, bg = '#1b7a4a'): THREE.Group {
   const cv = document.createElement('canvas');
   cv.width = 512;
   cv.height = 160;
@@ -139,14 +190,33 @@ function makeHighwaySign(textTop: string, textBot: string, bg = '#1b7a4a'): THRE
   ctx.fillText(textBot, 256, 114);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(
-    new THREE.PlaneGeometry(14.5, 4.4),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }),
+  // True back-to-back double-sided sign board (NEVER mirrored from EITHER approaching direction!)
+  const grp = new THREE.Group();
+  const faceMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide });
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(14.6, 4.5, 0.14),
+    new THREE.MeshBasicMaterial({ color: 0x2c3440 }),
   );
+  grp.add(backing);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 4.4), faceMat);
+  front.position.z = 0.085;
+  grp.add(front);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 4.4), faceMat);
+  back.position.z = -0.085;
+  back.rotation.y = Math.PI;
+  grp.add(back);
+  return grp;
 }
 
-function buildJinzhaiViaduct(
+/**
+ * Builds a true smooth curved multi-segment concrete box-girder expressway viaduct following real OSM coordinates!
+ */
+function buildCurvedViaduct(
   root: THREE.Group,
+  groupName: string,
+  rawPts: Point2[],
+  deckW: number,
+  deckY: number,
   buildings: BuildingInstance[],
   terrain: TerrainSystem,
   materials: ToonMaterials,
@@ -154,166 +224,167 @@ function buildJinzhaiViaduct(
   models: HighPolyModelMap | undefined,
   vehicles: MovingVehicle[],
   teleports: TeleportLocation[],
+  isJinzhaiPrimary: boolean,
 ): void {
+  if (rawPts.length < 2) return;
   const vg = new THREE.Group();
-  vg.name = 'jinzhai-road-elevated-viaduct';
+  vg.name = groupName;
 
-  // Exact registered Jinzhai Road centerline from campus_map.json road_4, nudged 5.2m west so ZERO East roadside buildings clip the deck!
-  const rawSouth: [number, number] = [292, 682];
-  const rawNorth: [number, number] = [693, -590];
-  const dx = rawNorth[0] - rawSouth[0];
-  const dz = rawNorth[1] - rawSouth[1];
-  const totalLen = Math.hypot(dx, dz); // ~1334m
-  const ux = dx / totalLen;
-  const uz = dz / totalLen;
-  // Perpendicular right vector (East-southeast)
-  const rx = -uz;
-  const rz = ux;
-  const rotY = -Math.atan2(dz, dx);
-
-  const westNudge = -5.2;
-  const southPt: [number, number] = [rawSouth[0] + rx * westNudge, rawSouth[1] + rz * westNudge];
-  const northPt: [number, number] = [rawNorth[0] + rx * westNudge, rawNorth[1] + rz * westNudge];
-
-  const deckY = 10.6;
-  const deckW = 18.4;
-  const midX = (southPt[0] + northPt[0]) * 0.5;
-  const midZ = (southPt[1] + northPt[1]) * 0.5;
-
-  // 1. Continuous 6-lane concrete box-girder viaduct deck + dark asphalt surface
-  const girder = new THREE.Mesh(
-    new THREE.BoxGeometry(totalLen, 1.55, deckW - 1.8),
-    materials.getToon(0xd4d7dc),
+  const curve = new THREE.CatmullRomCurve3(
+    rawPts.map(([x, z]) => new THREE.Vector3(x, deckY, z)),
+    false,
+    'centripetal',
   );
-  girder.position.set(midX, deckY - 0.9, midZ);
-  girder.rotation.y = rotY;
-  girder.castShadow = true;
-  girder.receiveShadow = true;
-  materials.addOutline(girder, 28, materials.inkSoftColor);
-  vg.add(girder);
+  curve.arcLengthDivisions = 600;
+  const totalLen = curve.getLength();
+  if (totalLen < 40) return;
 
-  const asphalt = new THREE.Mesh(
-    new THREE.BoxGeometry(totalLen, 0.24, deckW),
-    materials.getTexturedToon('asphaltRoad', 90, 3, 0x737982),
-  );
-  asphalt.position.set(midX, deckY, midZ);
-  asphalt.rotation.y = rotY;
-  asphalt.receiveShadow = true;
-  vg.add(asphalt);
-  // Walkable/flyable deck collider
-  physics.addBoxCollider(midX, deckY - 0.5, midZ, totalLen * 0.5, 0.65, deckW * 0.5, rotY);
+  const segStep = 14;
+  const segCount = Math.max(8, Math.ceil(totalLen / segStep));
+  const halfW = deckW * 0.5;
 
-  // Sloped Jersey side barriers + central median divider + acoustic noise barriers (opaque lower + frosted acrylic upper!)
-  const median = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 0.9, 0.65), materials.getToon(0xe6e8eb));
-  median.position.set(midX, deckY + 0.52, midZ);
-  median.rotation.y = rotY;
-  vg.add(median);
+  // Build continuous curved ribbon meshes for girder, asphalt, median, jersey barriers & acoustic shields!
+  const girderVerts: number[] = [];
+  const asphaltVerts: number[] = [];
+  const medianVerts: number[] = [];
+  const barrierVerts: number[] = [];
+  const acousticLoVerts: number[] = [];
+  const acousticHiVerts: number[] = [];
+  const dashVerts: number[] = [];
 
-  for (const side of [-1, 1]) {
-    const ox = midX + rx * side * (deckW * 0.5 - 0.25);
-    const oz = midZ + rz * side * (deckW * 0.5 - 0.25);
-    const jersey = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 1.15, 0.52), materials.getToon(0xdfe2e6));
-    jersey.position.set(ox, deckY + 0.62, oz);
-    jersey.rotation.y = rotY;
-    vg.add(jersey);
+  const pushStripQuad = (
+    arr: number[],
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+  ) => {
+    arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  };
 
-    // Lower opaque corrugated metallic acoustic panel
-    const acousticLo = new THREE.Mesh(new THREE.BoxGeometry(totalLen, 1.1, 0.14), materials.getToon(0x8899a6));
-    acousticLo.position.set(ox, deckY + 1.65, oz);
-    acousticLo.rotation.y = rotY;
-    vg.add(acousticLo);
+  const frameAt = (u: number) => {
+    const p = curve.getPointAt(u);
+    const t = curve.getTangentAt(u);
+    const len = Math.hypot(t.x, t.z) || 1;
+    const ux = t.x / len;
+    const uz = t.z / len;
+    return { x: p.x, z: p.z, ux, uz, rx: -uz, rz: ux, rotY: -Math.atan2(uz, ux) };
+  };
 
-    // Upper translucent frosted acrylic acoustic shield (real Jinzhai Viaduct signature!)
-    const acousticHi = new THREE.Mesh(
-      new THREE.BoxGeometry(totalLen, 1.55, 0.1),
-      materials.getToon(0x9bd2ea, { transparent: true, opacity: 0.42, doubleSide: true }),
-    );
-    acousticHi.position.set(ox, deckY + 2.95, oz);
-    acousticHi.rotation.y = rotY;
-    vg.add(acousticHi);
-  }
+  const frames = [];
+  for (let i = 0; i <= segCount; i++) frames.push(frameAt(i / segCount));
 
-  // White dashed lane markings along viaduct deck
-  const dashCount = 65;
-  const dashInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(7.5, 0.04, 0.24),
-    materials.getToon(0xf7f8fa),
-    dashCount * 2,
-  );
-  const dummy = new THREE.Object3D();
-  let di = 0;
-  for (let i = 0; i < dashCount; i++) {
-    const s = 24 + (i * (totalLen - 48)) / dashCount;
-    for (const laneOff of [-5.8, 5.8]) {
-      dummy.position.set(southPt[0] + ux * s + rx * laneOff, deckY + 0.14, southPt[1] + uz * s + rz * laneOff);
-      dummy.rotation.set(0, rotY, 0);
-      dummy.updateMatrix();
-      dashInst.setMatrixAt(di++, dummy.matrix);
+  for (let i = 0; i < segCount; i++) {
+    const f0 = frames[i];
+    const f1 = frames[i + 1];
+    const pt = (f: typeof f0, offR: number, y: number): [number, number, number] => [
+      f.x + f.rx * offR,
+      y,
+      f.z + f.rz * offR,
+    ];
+
+    // Asphalt top deck
+    pushStripQuad(asphaltVerts, pt(f0, -halfW, deckY + 0.12), pt(f0, halfW, deckY + 0.12), pt(f1, halfW, deckY + 0.12), pt(f1, -halfW, deckY + 0.12));
+
+    // Concrete box girder bottom + sloped sides
+    const gHalf = halfW - 1.1;
+    pushStripQuad(girderVerts, pt(f0, -gHalf, deckY - 1.45), pt(f1, -gHalf, deckY - 1.45), pt(f1, gHalf, deckY - 1.45), pt(f0, gHalf, deckY - 1.45));
+    pushStripQuad(girderVerts, pt(f0, -halfW, deckY + 0.12), pt(f1, -halfW, deckY + 0.12), pt(f1, -gHalf, deckY - 1.45), pt(f0, -gHalf, deckY - 1.45));
+    pushStripQuad(girderVerts, pt(f0, halfW, deckY + 0.12), pt(f0, gHalf, deckY - 1.45), pt(f1, gHalf, deckY - 1.45), pt(f1, halfW, deckY + 0.12));
+
+    // Central median barrier
+    pushStripQuad(medianVerts, pt(f0, -0.32, deckY + 0.95), pt(f0, 0.32, deckY + 0.95), pt(f1, 0.32, deckY + 0.95), pt(f1, -0.32, deckY + 0.95));
+    pushStripQuad(medianVerts, pt(f0, -0.32, deckY + 0.12), pt(f0, -0.32, deckY + 0.95), pt(f1, -0.32, deckY + 0.95), pt(f1, -0.32, deckY + 0.12));
+    pushStripQuad(medianVerts, pt(f0, 0.32, deckY + 0.12), pt(f1, 0.32, deckY + 0.12), pt(f1, 0.32, deckY + 0.95), pt(f0, 0.32, deckY + 0.95));
+
+    // Side Jersey barriers + acoustic noise shields (Jinzhai signature!)
+    for (const side of [-1, 1]) {
+      const e = side * (halfW - 0.18);
+      pushStripQuad(barrierVerts, pt(f0, e, deckY + 0.12), pt(f1, e, deckY + 0.12), pt(f1, e, deckY + 1.15), pt(f0, e, deckY + 1.15));
+      if (isJinzhaiPrimary) {
+        pushStripQuad(acousticLoVerts, pt(f0, e, deckY + 1.15), pt(f1, e, deckY + 1.15), pt(f1, e, deckY + 2.2), pt(f0, e, deckY + 2.2));
+        pushStripQuad(acousticHiVerts, pt(f0, e, deckY + 2.2), pt(f1, e, deckY + 2.2), pt(f1, e, deckY + 3.65), pt(f0, e, deckY + 3.65));
+      }
+    }
+
+    // White dashed lane lines (every other segment)
+    if (i % 2 === 0) {
+      for (const laneOff of [-halfW * 0.56, halfW * 0.56]) {
+        pushStripQuad(
+          dashVerts,
+          pt(f0, laneOff - 0.14, deckY + 0.16),
+          pt(f0, laneOff + 0.14, deckY + 0.16),
+          pt(f1, laneOff + 0.14, deckY + 0.16),
+          pt(f1, laneOff - 0.14, deckY + 0.16),
+        );
+      }
+    }
+
+    // Walkable/flyable deck physics segment (every 3rd segment merged into clean OBBs)
+    if (i % 3 === 0) {
+      const fEnd = frames[Math.min(segCount, i + 3)];
+      const sx = (f0.x + fEnd.x) * 0.5;
+      const sz = (f0.z + fEnd.z) * 0.5;
+      const segL = Math.hypot(fEnd.x - f0.x, fEnd.z - f0.z);
+      const segRot = -Math.atan2(fEnd.z - f0.z, fEnd.x - f0.x);
+      physics.addBoxCollider(sx, deckY - 0.5, sz, segL * 0.52, 0.62, halfW, segRot);
     }
   }
-  dashInst.instanceMatrix.needsUpdate = true;
-  vg.add(dashInst);
 
-  // Terrain-conforming ground-level Jinzhai Road asphalt avenue directly beneath the viaduct (NEVER buried under green grass!)
-  const roadGeo = new THREE.PlaneGeometry(totalLen, deckW + 14.0, 72, 4);
-  roadGeo.rotateX(-Math.PI / 2);
-  const rPos = roadGeo.attributes.position;
-  const cosR = Math.cos(rotY);
-  const sinR = Math.sin(rotY);
-  for (let i = 0; i < rPos.count; i++) {
-    const lx = rPos.getX(i);
-    const lz = rPos.getZ(i);
-    const wx = midX + lx * cosR + lz * sinR;
-    const wz = midZ - lx * sinR + lz * cosR;
-    rPos.setY(i, terrain.heightAt(wx, wz) + 0.13);
-  }
-  roadGeo.computeVertexNormals();
-  const surfaceRoad = new THREE.Mesh(
-    roadGeo,
-    materials.getTexturedToon('asphaltRoad', 90, 4, 0x6a717c, { doubleSide: true }),
+  const addRibbon = (verts: number[], mat: THREE.Material, castShadow = false) => {
+    if (verts.length < 9) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    vg.add(m);
+  };
+
+  addRibbon(girderVerts, materials.getToon(0xd4d7dc, { doubleSide: true }), true);
+  addRibbon(asphaltVerts, materials.getToon(0x525a66, { doubleSide: true }), false);
+  addRibbon(medianVerts, materials.getToon(0xe6e8eb, { doubleSide: true }), false);
+  addRibbon(barrierVerts, materials.getToon(0xdfe2e6, { doubleSide: true }), false);
+  addRibbon(acousticLoVerts, materials.getToon(0x8899a6, { doubleSide: true }), false);
+  addRibbon(
+    acousticHiVerts,
+    materials.getToon(0x9bd2ea, { transparent: true, opacity: 0.42, doubleSide: true }),
+    false,
   );
-  surfaceRoad.position.set(midX, 0, midZ);
-  surfaceRoad.rotation.y = rotY;
-  surfaceRoad.receiveShadow = true;
-  vg.add(surfaceRoad);
+  addRibbon(dashVerts, materials.getToon(0xf7f8fa, { doubleSide: true }), false);
 
-  // 2. Sculpted Blender Y/T-shaped Concrete Viaduct Piers every 42m (skipping underpass & any building footprints!)
+  // 2. Sculpted Blender Y/T-shaped Concrete Viaduct Piers every 44m (skipping underpass & buildings!)
   const pierTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: [number, number, number] }> = [];
   const lampTransforms: Array<{ pos: [number, number, number]; rotY: number }> = [];
-  const underpassCenter = terrain.underpass
-    ? [
-        (terrain.underpass.westPortal.x + terrain.underpass.eastPortal.x) * 0.5,
-        (terrain.underpass.westPortal.z + terrain.underpass.eastPortal.z) * 0.5,
-      ]
+  const underpassMid = terrain.underpass
+    ? [terrain.underpass.centerMid.x, terrain.underpass.centerMid.z]
     : null;
 
-  for (let s = 30; s < totalLen - 30; s += 42) {
-    const px = southPt[0] + ux * s;
-    const pz = southPt[1] + uz * s;
-    // Keep clear of Mid↔East Jinzhai Underpass cut
-    if (underpassCenter && Math.hypot(px - underpassCenter[0], pz - underpassCenter[1]) < 32) continue;
-    // Keep strictly clear of ALL nearby campus buildings (prevents Y-pier clipping!)
+  for (let s = 32; s < totalLen - 32; s += 44) {
+    const f = frameAt(s / totalLen);
+    if (underpassMid && Math.hypot(f.x - underpassMid[0], f.z - underpassMid[1]) < 36) continue;
+    if (terrain.isInUnderpassCut(f.x, f.z, 10)) continue;
     const hitsBuilding = buildings.some(
-      (b) =>
-        px >= b.bbox.minx - 6.0 &&
-        px <= b.bbox.maxx + 6.0 &&
-        pz >= b.bbox.minz - 6.0 &&
-        pz <= b.bbox.maxz + 6.0,
+      (b) => f.x >= b.bbox.minx - 5.5 && f.x <= b.bbox.maxx + 5.5 && f.z >= b.bbox.minz - 5.5 && f.z <= b.bbox.maxz + 5.5,
     );
     if (hitsBuilding) continue;
 
-    const gy = terrain.heightAt(px, pz);
-    // Extend Y-pier cleanly UP INTO box-girder soffit (deckY - 0.65) so zero gap ever appears under deck!
+    const gy = terrain.heightAt(f.x, f.z);
     const pierH = Math.max(6.5, deckY - 0.65 - (gy - 0.6));
     pierTransforms.push({
-      pos: [px, gy - 0.6, pz],
-      rotY: rotY + Math.PI * 0.5,
-      scale: [1.14, pierH / 9.2, 1.12],
+      pos: [f.x, gy - 0.6, f.z],
+      rotY: f.rotY + Math.PI * 0.5,
+      scale: [deckW / 16.2, pierH / 9.2, 1.12],
     });
-    physics.addBoxCollider(px, gy + pierH * 0.45, pz, 1.4, pierH * 0.45, 1.2, rotY);
-
-    // Overhead highway light pole along median
-    lampTransforms.push({ pos: [px, deckY + 0.8, pz], rotY: rotY + Math.PI * 0.5 });
+    physics.addBoxCollider(f.x, gy + pierH * 0.45, f.z, 1.35, pierH * 0.45, 1.15, f.rotY);
+    // Keep street lamp poles cleanly clear of highway gantry sign spans!
+    const fracNow = s / totalLen;
+    const nearGantry =
+      isJinzhaiPrimary && [0.22, 0.55, 0.84].some((gf) => Math.abs(fracNow - gf) * totalLen < 22);
+    if (!nearGantry) {
+      lampTransforms.push({ pos: [f.x, deckY + 0.85, f.z], rotY: f.rotY + Math.PI * 0.5 });
+    }
   }
 
   const pierModel = models?.get('viaduct_pier');
@@ -325,257 +396,247 @@ function buildJinzhaiViaduct(
     vg.add(ModelLoader.createInstancedFromGroup(lampModel, lampTransforms));
   }
 
-  // 3. Overhead Chinese Expressway Steel Gantry Signs at Huangshan Rd & Taihu Rd exits!
-  const gantrySpecs = [
-    { frac: 0.24, top: '太湖路 / 南二环 出口', bot: '← 东区太湖路门   金寨路高架南向 ↓', bg: '#187544' },
-    { frac: 0.56, top: '中国科学技术大学', bot: '← 中校区      金寨路高架      东校区 →', bg: '#1e5ba8' },
-    { frac: 0.84, top: '黄山路 / 南一环 出口', bot: '↑ 金寨路高架北向   黄山路出口 500m →', bg: '#187544' },
-  ];
-  for (const gs of gantrySpecs) {
-    const gx = southPt[0] + ux * totalLen * gs.frac;
-    const gz = southPt[1] + uz * totalLen * gs.frac;
-    for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 7.6, 8), materials.getToon(0xb8c0c8));
-      post.position.set(gx + rx * side * (deckW * 0.5 - 0.4), deckY + 3.8, gz + rz * side * (deckW * 0.5 - 0.4));
-      vg.add(post);
-    }
-    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, deckW), materials.getToon(0xb8c0c8));
-    crossBar.position.set(gx, deckY + 7.2, gz);
-    crossBar.rotation.y = rotY;
-    vg.add(crossBar);
+  // 3. Expressway Gantries & Skywalk Overlook (Jinzhai Viaduct signature!)
+  if (isJinzhaiPrimary) {
+    const gantrySpecs = [
+      { frac: 0.22, top: '太湖路 / 南二环 出口', bot: '← 东区太湖路门   金寨路高架南向 ↓', bg: '#187544' },
+      { frac: 0.55, top: '中国科学技术大学', bot: '← 中校区      金寨路高架      东校区 →', bg: '#1e5ba8' },
+      { frac: 0.84, top: '黄山路 / 南一环 出口', bot: '↑ 金寨路高架北向   黄山路出口 500m →', bg: '#187544' },
+    ];
+    for (const gs of gantrySpecs) {
+      const f = frameAt(gs.frac);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 7.6, 8), materials.getToon(0xb8c0c8));
+        post.position.set(f.x + f.rx * side * (halfW - 0.4), deckY + 3.8, f.z + f.rz * side * (halfW - 0.4));
+        vg.add(post);
+      }
+      const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, deckW), materials.getToon(0xb8c0c8));
+      crossBar.position.set(f.x, deckY + 7.2, f.z);
+      crossBar.rotation.y = f.rotY;
+      vg.add(crossBar);
 
-    const sign = makeHighwaySign(gs.top, gs.bot, gs.bg);
-    sign.position.set(gx, deckY + 6.9, gz);
-    sign.rotation.y = rotY + Math.PI * 0.5;
-    vg.add(sign);
+      const sign = makeHighwaySign(gs.top, gs.bot, gs.bg);
+      sign.position.set(f.x, deckY + 6.9, f.z);
+      sign.rotation.y = f.rotY + Math.PI * 0.5;
+      vg.add(sign);
+    }
+
+    // Grounded viewing skywalk overlook attached cleanly next to Jinzhai Viaduct (overlooking East & Mid Campus!)
+    const vf = frameAt(0.54);
+    const vx = vf.x - vf.rx * (halfW + 2.4);
+    const vz = vf.z - vf.rz * (halfW + 2.4);
+    const overlookY = deckY + 2.3;
+    const vGroundY = terrain.heightAt(vx, vz);
+    const deckPad = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.42, 4.8), materials.getToon(0xdce2e8));
+    deckPad.position.set(vx, overlookY - 0.21, vz);
+    deckPad.rotation.y = vf.rotY;
+    materials.addOutline(deckPad, 26);
+    vg.add(deckPad);
+    physics.addBoxCollider(vx, overlookY - 0.21, vz, 5.25, 0.21, 2.4, vf.rotY);
+
+    const pierColH = Math.max(4.0, overlookY - 0.35 - (vGroundY - 1.5));
+    for (const sOff of [-3.8, 3.8]) {
+      const cx = vx + vf.ux * sOff;
+      const cz = vz + vf.uz * sOff;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, pierColH, 10), materials.getToon(0xc8cdd4));
+      col.position.set(cx, vGroundY - 1.5 + pierColH * 0.5, cz);
+      col.castShadow = true;
+      materials.addOutline(col, 28);
+      vg.add(col);
+      physics.addBoxCollider(cx, vGroundY + pierColH * 0.45, cz, 0.5, pierColH * 0.45, 0.5);
+    }
+    const railMat = materials.getToon(0x4c5868);
+    const outerRail = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.08, 0.12), railMat);
+    outerRail.position.set(vx - vf.rx * 2.32, overlookY + 0.54, vz - vf.rz * 2.32);
+    outerRail.rotation.y = vf.rotY;
+    vg.add(outerRail);
+
+    const lookX = vf.ux * 0.85 + vf.rx * 0.52;
+    const lookZ = vf.uz * 0.85 + vf.rz * 0.52;
+    teleports.push({
+      id: 'jinzhai_viaduct_tp',
+      label: '金寨路高架桥观景天桥（东区↔中区实景高架）',
+      campus: 'mid',
+      x: vx,
+      y: overlookY + 0.15,
+      z: vz,
+      yaw: Math.atan2(-lookX, -lookZ),
+      note: '实景 OSM 曲线双向六车道高架 + Y型桥墩 + 亚克力隔音屏 + 龙门架路牌 + 动态车流',
+    });
   }
 
-  // 4. Live stylized anime traffic cruising along both carriageways of Jinzhai Viaduct!
+  // 4. Live anime cars smoothly cruising along the real curved viaduct!
   const carModel = models?.get('traffic_car');
   if (carModel) {
+    const carCount = isJinzhaiPrimary ? 14 : 6;
     const carColors = [0xf4f5f7, 0x3b78c2, 0xd85c48, 0x4aa67a, 0xe8b44c, 0x5c6675];
-    for (let i = 0; i < 16; i++) {
-      const northBound = i % 2 === 0;
-      const laneOff = northBound ? 3.2 + (i % 3) * 1.45 : -3.2 - (i % 3) * 1.45;
-      const a: [number, number] = [southPt[0] + rx * laneOff, southPt[1] + rz * laneOff];
-      const b: [number, number] = [northPt[0] + rx * laneOff, northPt[1] + rz * laneOff];
+    for (let i = 0; i < carCount; i++) {
+      const fwd = i % 2 === 0;
+      const laneOff = fwd ? 2.8 + (i % 3) * 1.45 : -2.8 - (i % 3) * 1.45;
+      const lanePts: Array<[number, number]> = frames.map((f) => [f.x + f.rx * laneOff, f.z + f.rz * laneOff]);
+      if (!fwd) lanePts.reverse();
       const car = carModel.clone(true);
       car.userData.noBatch = true;
       const paintHex = carColors[i % carColors.length];
       car.traverse((ch) => {
-        if (ch instanceof THREE.Mesh && ch.name.includes('Chassis') || (ch instanceof THREE.Mesh && ch.name.includes('Cabin'))) {
+        if (ch instanceof THREE.Mesh && (ch.name.includes('Chassis') || ch.name.includes('Cabin'))) {
           ch.material = materials.getToon(paintHex);
         }
       });
       vg.add(car);
       vehicles.push({
         mesh: car,
-        path: northBound ? [a, b] : [b, a],
+        path: lanePts,
         yOffset: deckY + 0.16,
         speed: 18 + (i % 4) * 3.5,
-        t: i / 16,
+        t: i / carCount,
         useTerrainY: false,
       });
     }
   }
 
-  // Elevated viewing skywalk overlook right beside Jinzhai Viaduct (above acoustic barrier, aimed directly down the 6 lanes + gantry!)
-  const viewS = totalLen * 0.50;
-  const vx = southPt[0] + ux * viewS - rx * (deckW * 0.5 + 3.2);
-  const vz = southPt[1] + uz * viewS - rz * (deckW * 0.5 + 3.2);
-  const overlookY = deckY + 2.3;
-  const deckPad = new THREE.Mesh(
-    new THREE.BoxGeometry(10.5, 0.35, 4.6),
-    materials.getToon(0xdce2e8),
-  );
-  deckPad.position.set(vx, overlookY - 0.18, vz);
-  deckPad.rotation.y = rotY;
-  vg.add(deckPad);
-  physics.addBoxCollider(vx, overlookY - 0.18, vz, 5.25, 0.2, 2.3, rotY);
-
-  // Batch static viaduct concrete girders/barriers/gantries cleanly (skipping live moving cars!)
   batchStaticGroup(vg);
   root.add(vg);
-
-  const lookX = ux * 0.88 + rx * 0.48;
-  const lookZ = uz * 0.88 + rz * 0.48;
-  teleports.push({
-    id: 'jinzhai_viaduct_tp',
-    label: '金寨路高架桥观景天桥（东区↔中区实景高架）',
-    campus: 'mid',
-    x: vx,
-    y: overlookY + 0.15,
-    z: vz,
-    yaw: Math.atan2(-lookX, -lookZ),
-    note: '双向六车道混凝土箱梁高架 + Y型桥墩 + 亚克力隔音屏 + 龙门架路牌 + 动态车流',
-  });
 }
 
-function buildSurroundingSkylineAndFences(
+function buildRealCitySkylineAndFences(
   root: THREE.Group,
+  cityBuildings: BuildingInstance[],
   terrain: TerrainSystem,
   materials: ToonMaterials,
   models: HighPolyModelMap | undefined,
   vehicles: MovingVehicle[],
+  campusMeta?: CampusMapData['meta'],
+  osmRoads?: OsmRoadsData,
 ): void {
   const g = new THREE.Group();
   g.name = 'hefei-skyline-and-campus-fences';
 
-  // 1. Stylized Hefei Urban Skyline Blocks ringing outside Huangshan Rd, Cooperation Rd, Taihu Rd & Suzhou Rd
-  //    (Batched into just 2 InstancedMeshes for ~0 FPS cost!)
-  const cityBlocks: Array<{ x: number; y: number; z: number; w: number; h: number; d: number; col: number }> = [];
-  let seed = 551023;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const palette = [0xdce3ec, 0xe8dfd0, 0xd8c8be, 0xcfdbe6, 0xe6e3dc];
+  // 1. REAL OSM + Overture Maps Hefei Urban Skyline (540+ real surveyed buildings around USTC!)
+  const cityPalette = [0xdde4ec, 0xe9e1d3, 0xdccbc2, 0xd2dde8, 0xe7e4dd];
+  const roofMat = materials.getToon(0x738090);
+  const wallMats = cityPalette.map((hex) => materials.getTexturedToon('whiteStucco', 0.12, 0.12, hex));
 
-  // North side of Huangshan Road (z = -645..-760)
-  for (let x = -1320; x <= 1320; x += 88) {
-    if (Math.abs(x - 650) < 95) continue; // Clear of Jinzhai Viaduct!
-    const w = 36 + rand() * 32;
-    const d = 24 + rand() * 24;
-    const h = 28 + rand() * 58;
-    const z = -645 - rand() * 75;
-    cityBlocks.push({ x, y: terrain.heightAt(x, z), z, w, h, d, col: palette[Math.floor(rand() * palette.length)] });
-  }
-  // West of Cooperation Road (x = -1375..-1480)
-  for (let z = -520; z <= 460; z += 92) {
-    const w = 28 + rand() * 26;
-    const d = 38 + rand() * 28;
-    const h = 24 + rand() * 48;
-    const x = -1385 - rand() * 75;
-    cityBlocks.push({ x, y: terrain.heightAt(x, z), z, w, h, d, col: palette[Math.floor(rand() * palette.length)] });
-  }
-  // East of Suzhou Road (x = 1365..1475)
-  for (let z = -500; z <= 680; z += 95) {
-    const w = 28 + rand() * 28;
-    const d = 36 + rand() * 26;
-    const h = 24 + rand() * 52;
-    const x = 1375 + rand() * 75;
-    cityBlocks.push({ x, y: terrain.heightAt(x, z), z, w, h, d, col: palette[Math.floor(rand() * palette.length)] });
-  }
-  // South of Taihu Road (z = 765..880 on East, 465..580 on West)
-  for (let x = -1220; x <= -400; x += 98) {
-    const w = 38 + rand() * 28;
-    const d = 24 + rand() * 22;
-    const h = 22 + rand() * 44;
-    const z = 475 + rand() * 75;
-    cityBlocks.push({ x, y: terrain.heightAt(x, z), z, w, h, d, col: palette[Math.floor(rand() * palette.length)] });
-  }
-  for (let x = 390; x <= 1250; x += 96) {
-    const w = 38 + rand() * 28;
-    const d = 24 + rand() * 22;
-    const h = 26 + rand() * 52;
-    const z = 765 + rand() * 75;
-    cityBlocks.push({ x, y: terrain.heightAt(x, z), z, w, h, d, col: palette[Math.floor(rand() * palette.length)] });
+  for (let i = 0; i < cityBuildings.length; i++) {
+    const b = cityBuildings[i];
+    if (b.polygon.length < 3) continue;
+    const baseY = terrain.heightAt(b.center.x, b.center.z);
+    const h = Math.max(7.0, Math.min(72.0, b.height));
+    const bodyGeo = createSolidPrismGeometry(b.polygon, baseY - 2.5, baseY + h, { uvScale: 1.0 });
+    const body = new THREE.Mesh(bodyGeo, wallMats[i % wallMats.length]);
+    body.receiveShadow = true;
+    g.add(body);
+
+    const capGeo = createSolidPrismGeometry(b.polygon, baseY + h, baseY + h + 0.45, { uvScale: 1.0 });
+    const cap = new THREE.Mesh(capGeo, roofMat);
+    g.add(cap);
   }
 
-  if (cityBlocks.length > 0) {
-    const blockInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      materials.getTexturedToon('whiteStucco', 2, 4, 0xffffff),
-      cityBlocks.length,
-    );
-    const roofInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1.03, 0.8, 1.03),
-      materials.getToon(0x6d7888),
-      cityBlocks.length,
-    );
-    const dummy = new THREE.Object3D();
-    const c = new THREE.Color();
-    cityBlocks.forEach((b, i) => {
-      dummy.position.set(b.x, b.y + b.h * 0.5 - 2, b.z);
-      dummy.scale.set(b.w, b.h + 4, b.d);
-      dummy.updateMatrix();
-      blockInst.setMatrixAt(i, dummy.matrix);
-      c.setHex(b.col);
-      blockInst.setColorAt(i, c);
+  // 2. USTC Campus Perimeter Stone-Pier & Wrought-Iron Fence along real Huangshan Road!
+  const hsCorridor = osmRoads?.meta?.majorCorridors?.find((c) => c.id === 'road_huangshan');
+  const gatePositions = (campusMeta?.gates ?? []).map((gt) => gt.pos);
+  if (hsCorridor && hsCorridor.points.length >= 2) {
+    const hsPts = hsCorridor.points.slice();
+    if (hsPts[0][0] > hsPts[hsPts.length - 1][0]) hsPts.reverse();
+    const pierSpots: Array<[number, number, number]> = [];
+    const railSpots: Array<[number, number, number, number, number]> = [];
 
-      dummy.position.set(b.x, b.y + b.h + 0.4, b.z);
-      dummy.scale.set(b.w, 1, b.d);
-      dummy.updateMatrix();
-      roofInst.setMatrixAt(i, dummy.matrix);
-    });
-    blockInst.instanceMatrix.needsUpdate = true;
-    if (blockInst.instanceColor) blockInst.instanceColor.needsUpdate = true;
-    roofInst.instanceMatrix.needsUpdate = true;
-    g.add(blockInst, roofInst);
-  }
-
-  // 2. USTC Campus Perimeter Stone-Pier & Wrought-Iron Fence along Huangshan Road (leaving wide gate openings!)
-  const pierSpots: Array<[number, number, number]> = [];
-  const railSpots: Array<[number, number, number, number]> = [];
-  const gateOpenXs = [-631, 200, 910]; // Approximate world X of West/Mid/East North Gates
-  const fenceZ = -504;
-  for (let x = -1190; x <= 1190; x += 12) {
-    if (x > -365 && x < -220) continue; // Feixi Rd intersection
-    if (x > 550 && x < 790) continue;   // Jinzhai Rd intersection
-    if (gateOpenXs.some((gx) => Math.abs(x - gx) < 28)) continue;
-    const gy = terrain.heightAt(x, fenceZ);
-    pierSpots.push([x, gy, fenceZ]);
-    if (!gateOpenXs.some((gx) => Math.abs(x + 6 - gx) < 28)) {
-      railSpots.push([x + 6, gy, fenceZ, 0]);
-    }
-  }
-  if (pierSpots.length > 0) {
-    const pierInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.55, 2.3, 0.55),
-      materials.getToon(0xe2dcd0),
-      pierSpots.length,
-    );
-    const railInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(11.6, 1.85, 0.1),
-      materials.getToon(0x3a4350),
-      railSpots.length,
-    );
-    const dummy = new THREE.Object3D();
-    pierSpots.forEach(([x, y, z], i) => {
-      dummy.position.set(x, y + 1.1, z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      pierInst.setMatrixAt(i, dummy.matrix);
-    });
-    railSpots.forEach(([x, y, z, rot], i) => {
-      dummy.position.set(x, y + 1.05, z);
-      dummy.rotation.set(0, rot, 0);
-      dummy.updateMatrix();
-      railInst.setMatrixAt(i, dummy.matrix);
-    });
-    pierInst.instanceMatrix.needsUpdate = true;
-    railInst.instanceMatrix.needsUpdate = true;
-    g.add(pierInst, railInst);
-  }
-
-  // 3. Huangshan Road East-West City Traffic (10 stylized cars!)
-  const carModel = models?.get('traffic_car');
-  if (carModel) {
-    const colors = [0xeaeef2, 0x4b89c8, 0xd4624c, 0x52a67a, 0xe8b44c];
-    for (let i = 0; i < 10; i++) {
-      const eastBound = i % 2 === 0;
-      const laneZ = eastBound ? -538 : -556;
-      const car = carModel.clone(true);
-      car.userData.noBatch = true;
-      const col = colors[i % colors.length];
-      car.traverse((ch) => {
-        if (ch instanceof THREE.Mesh && (ch.name.includes('Chassis') || ch.name.includes('Cabin'))) {
-          ch.material = materials.getToon(col);
+    for (let s = 0; s < hsPts.length - 1; s++) {
+      const a = hsPts[s];
+      const b = hsPts[s + 1];
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const L = Math.hypot(dx, dz);
+      if (L < 8) continue;
+      const ux = dx / L;
+      const uz = dz / L;
+      const rotY = -Math.atan2(dz, dx);
+      // Offset +16m south of Huangshan Rd centerline onto campus north boundary
+      const steps = Math.floor(L / 12);
+      for (let k = 0; k < steps; k++) {
+        const px = a[0] + ux * (k * 12);
+        const pz = a[1] + uz * (k * 12) + 16.5;
+        if (px < -1025 || px > 960) continue;
+        // Skip Feixi Rd & Jinzhai Rd intersections and all North Gates
+        if (px > -282 && px < -228) continue;
+        if (px > 540 && px < 645) continue;
+        if (gatePositions.some((gp) => Math.hypot(px - gp[0], pz - gp[1]) < 26)) continue;
+        const gy = terrain.heightAt(px, pz);
+        pierSpots.push([px, gy, pz]);
+        const nx = px + ux * 12;
+        const nz = pz + uz * 12;
+        if (k + 1 < steps && !gatePositions.some((gp) => Math.hypot(nx - gp[0], nz - gp[1]) < 26)) {
+          const gy2 = terrain.heightAt(nx, nz);
+          railSpots.push([(px + nx) * 0.5, (gy + gy2) * 0.5, (pz + nz) * 0.5, rotY, Math.atan2(gy2 - gy, 12)]);
         }
+      }
+    }
+    if (pierSpots.length > 0) {
+      const pierInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 3.4, 0.55), materials.getToon(0xe2dcd0), pierSpots.length);
+      const railInst = new THREE.InstancedMesh(new THREE.BoxGeometry(11.6, 1.85, 0.1), materials.getToon(0x3a4350), railSpots.length);
+      const dummy = new THREE.Object3D();
+      pierSpots.forEach(([x, y, z], i) => {
+        dummy.position.set(x, y + 0.55, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        pierInst.setMatrixAt(i, dummy.matrix);
       });
-      g.add(car);
-      vehicles.push({
-        mesh: car,
-        path: eastBound ? [[-1220, laneZ], [1220, laneZ]] : [[1220, laneZ], [-1220, laneZ]],
-        yOffset: 0.14,
-        speed: 14 + (i % 3) * 3,
-        t: i / 10,
-        useTerrainY: true,
+      railSpots.forEach(([x, y, z, rotY, slopeZ], i) => {
+        dummy.position.set(x, y + 1.05, z);
+        dummy.rotation.set(0, rotY, slopeZ);
+        dummy.updateMatrix();
+        railInst.setMatrixAt(i, dummy.matrix);
       });
+      pierInst.instanceMatrix.needsUpdate = true;
+      railInst.instanceMatrix.needsUpdate = true;
+      g.add(pierInst, railInst);
+    }
+
+    // 3. Huangshan Road East-West City Traffic following real OSM Huangshan Rd polyline!
+    const carModel = models?.get('traffic_car');
+    if (carModel) {
+      const colors = [0xeaeef2, 0x4b89c8, 0xd4624c, 0x52a67a, 0xe8b44c];
+      for (let i = 0; i < 10; i++) {
+        const eastBound = i % 2 === 0;
+        const laneOffZ = eastBound ? 4.5 : -4.5;
+        const lanePath: Array<[number, number]> = hsPts.map(([x, z]) => [x, z + laneOffZ]);
+        if (!eastBound) lanePath.reverse();
+        const car = carModel.clone(true);
+        car.userData.noBatch = true;
+        const col = colors[i % colors.length];
+        car.traverse((ch) => {
+          if (ch instanceof THREE.Mesh && (ch.name.includes('Chassis') || ch.name.includes('Cabin'))) {
+            ch.material = materials.getToon(col);
+          }
+        });
+        g.add(car);
+        vehicles.push({
+          mesh: car,
+          path: lanePath,
+          yOffset: 0.14,
+          speed: 14 + (i % 3) * 3,
+          t: i / 10,
+          useTerrainY: true,
+        });
+      }
     }
   }
 
+  batchStaticGroup(g);
   root.add(g);
+}
+
+function isClearPropSpot(x: number, z: number, buildings: BuildingInstance[], terrain: TerrainSystem, pad = 2.6): boolean {
+  if (terrain.isInUnderpassCut(x, z, 6.0)) return false;
+  for (const b of buildings) {
+    if (x >= b.bbox.minx - pad && x <= b.bbox.maxx + pad && z >= b.bbox.minz - pad && z <= b.bbox.maxz + pad) {
+      if (polyContains(b.polygon, x, z)) return false;
+      if (pad > 0 && x >= b.bbox.minx - 1.2 && x <= b.bbox.maxx + 1.2 && z >= b.bbox.minz - 1.2 && z <= b.bbox.maxz + 1.2 && b.hasInterior) {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 function buildCampusMicroEnvironment(
@@ -597,35 +658,35 @@ function buildCampusMicroEnvironment(
   const t2 = findB('teach2');
   const t5 = findB('teach5');
 
-  // 1. USTC Bus Stops (济慈路×英才路公交站 + 中区体育中心站 + 东区图书馆站)
   const busStopModel = models.get('bus_stop_ustc');
   const stopDefs: Array<{ id: string; label: string; x: number; z: number; rotY: number; dest: string }> = [
     {
       id: 'stop_west_jici',
       label: '济慈路×英才路校车站（乘校车去中区）',
-      x: t3a ? t3a.center.x - 18 : -840,
-      z: t3a ? t3a.bbox.minz - 22 : -170,
+      x: t3a ? t3a.center.x - 14 : -705,
+      z: t3a ? t3a.bbox.minz - 16 : -215,
       rotY: 0,
       dest: 'mid_sports_complex',
     },
     {
       id: 'stop_mid_sports',
       label: '中区体育中心校车站（乘校车去东区）',
-      x: gym ? gym.center.x - 42 : 120,
-      z: gym ? gym.bbox.maxz + 24 : -30,
+      x: gym ? gym.bbox.minx - 18 : 42,
+      z: gym ? gym.bbox.minz - 12 : -178,
       rotY: Math.PI,
       dest: 'east_library_tp',
     },
     {
       id: 'stop_east_lib',
       label: '东区图书馆校车站（乘校车回西区三教）',
-      x: eLib ? eLib.center.x + 28 : 845,
-      z: eLib ? eLib.bbox.maxz + 18 : 110,
+      x: eLib ? eLib.center.x + 22 : 655,
+      z: eLib ? eLib.bbox.maxz + 16 : 36,
       rotY: Math.PI,
       dest: 'teach3_south',
     },
-  ];
-  if (busStopModel) {
+  ].filter((s) => isClearPropSpot(s.x, s.z, buildings, terrain, 2.0));
+
+  if (busStopModel && stopDefs.length > 0) {
     g.add(
       ModelLoader.createInstancedFromGroup(
         busStopModel,
@@ -650,12 +711,15 @@ function buildCampusMicroEnvironment(
     });
   }
 
-  // 2. Directional Signposts, Recycling Bins & Sculpted Flowerbeds around key campus plazas!
   const plazaAnchors: Array<[number, number]> = [];
-  for (const b of [t3a, wLib, gym, eLib, t2, t5]) {
+  for (const b of [wLib, gym, eLib, t2, t5]) {
     if (!b) continue;
-    plazaAnchors.push([b.center.x - 16, b.bbox.maxz + 14]);
-    plazaAnchors.push([b.center.x + 16, b.bbox.maxz + 14]);
+    for (const cand of [
+      [b.center.x - 14, b.bbox.maxz + 12] as [number, number],
+      [b.center.x + 14, b.bbox.maxz + 12] as [number, number],
+    ]) {
+      if (isClearPropSpot(cand[0], cand[1], buildings, terrain, 3.0)) plazaAnchors.push(cand);
+    }
   }
 
   const signModel = models.get('signpost_ustc');
@@ -663,41 +727,29 @@ function buildCampusMicroEnvironment(
     g.add(
       ModelLoader.createInstancedFromGroup(
         signModel,
-        plazaAnchors.map(([x, z], i) => ({
-          pos: [x, terrain.heightAt(x, z), z] as [number, number, number],
-          rotY: i * 0.9,
-          scale: 1.05,
-        })),
+        plazaAnchors.map(([x, z], i) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY: i * 0.9, scale: 1.05 })),
       ),
     );
   }
 
   const binModel = models.get('trash_bin_recycle');
-  if (binModel && plazaAnchors.length > 0) {
+  const binSpots = plazaAnchors.map(([x, z]) => [x + 2.8, z + 1.4] as [number, number]).filter(([x, z]) => isClearPropSpot(x, z, buildings, terrain, 2.0));
+  if (binModel && binSpots.length > 0) {
     g.add(
       ModelLoader.createInstancedFromGroup(
         binModel,
-        plazaAnchors.map(([x, z], i) => ({
-          pos: [x + 2.8, terrain.heightAt(x + 2.8, z), z + 1.4] as [number, number, number],
-          rotY: i * 0.7,
-          scale: 1.05,
-        })),
+        binSpots.map(([x, z], i) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY: i * 0.7, scale: 1.05 })),
       ),
     );
   }
 
   const flowerModel = models.get('flowerbed_anime');
-  if (flowerModel && plazaAnchors.length > 0) {
+  const flowerSpots = plazaAnchors.filter((_, i) => i % 2 === 0).map(([x, z]) => [x - 5.5, z + 4.5] as [number, number]).filter(([x, z]) => isClearPropSpot(x, z, buildings, terrain, 3.2));
+  if (flowerModel && flowerSpots.length > 0) {
     g.add(
       ModelLoader.createInstancedFromGroup(
         flowerModel,
-        plazaAnchors
-          .filter((_, i) => i % 2 === 0)
-          .map(([x, z], i) => ({
-            pos: [x - 5.5, terrain.heightAt(x - 5.5, z + 4.5), z + 4.5] as [number, number, number],
-            rotY: i * 1.1,
-            scale: 1.15,
-          })),
+        flowerSpots.map(([x, z], i) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY: i * 1.1, scale: 1.15 })),
       ),
     );
   }
@@ -712,6 +764,8 @@ function buildCampusEntities(
   models: HighPolyModelMap | undefined,
   vehicles: MovingVehicle[],
   interactables: CampusInteractable[],
+  campusMeta?: CampusMapData['meta'],
+  osmRoads?: OsmRoadsData,
 ): void {
   if (!models || models.size === 0) return;
   const g = new THREE.Group();
@@ -719,23 +773,24 @@ function buildCampusEntities(
 
   const findB = (id: string) => buildings.find((b) => b.id === id);
 
-  // 1. Animated USTC Campus Shuttle Bus cruising smoothly around West Campus main loop!
+  // 1. Animated USTC Campus Shuttle Bus cruising cleanly along real OSM Huangshan Rd boulevard!
   const busModel = models.get('campus_shuttle_bus');
+  const hsCorridor = osmRoads?.meta?.majorCorridors?.find((c) => c.id === 'road_huangshan');
   if (busModel) {
     const bus = busModel.clone(true);
     g.add(bus);
+    const hsFwd = (hsCorridor?.points ?? [[-950, -490], [920, -540]]).slice();
+    if (hsFwd[0][0] > hsFwd[hsFwd.length - 1][0]) hsFwd.reverse();
     const shuttlePath: Array<[number, number]> = [
-      [-650, -370],
-      [-650, -165],
-      [-760, -165],
-      [-940, -165],
-      [-940, -370],
+      ...hsFwd.map(([x, z]) => [x, z + 3.8] as [number, number]),
+      ...hsFwd.slice().reverse().map(([x, z]) => [x, z - 3.8] as [number, number]),
+      [hsFwd[0][0], hsFwd[0][1] + 3.8],
     ];
     vehicles.push({
       mesh: bus,
       path: shuttlePath,
       yOffset: 0.08,
-      speed: 8.5,
+      speed: 11.5,
       t: 0.15,
       useTerrainY: true,
     });
@@ -751,71 +806,65 @@ function buildCampusEntities(
     });
   }
 
-  // 2. Campus Security Guards outside key restricted labs & gates
+  // 2. Campus Security Guards
   const guardModel = models.get('security_guard_npc');
   if (guardModel) {
     const guardSpots: Array<[number, number, number]> = [];
     for (const id of ['skl_synchrotron', 'east_material_science_a']) {
       const b = findB(id);
-      if (b) guardSpots.push([b.center.x + 8, b.bbox.maxz + 10, 0]);
+      if (b && isClearPropSpot(b.center.x + 8, b.bbox.maxz + 10, buildings, terrain, 2.0)) {
+        guardSpots.push([b.center.x + 8, b.bbox.maxz + 10, 0]);
+      }
     }
     if (guardSpots.length > 0) {
       g.add(
         ModelLoader.createInstancedFromGroup(
           guardModel,
-          guardSpots.map(([x, z, rotY]) => ({
-            pos: [x, terrain.heightAt(x, z), z] as [number, number, number],
-            rotY,
-            scale: 1.05,
-          })),
+          guardSpots.map(([x, z, rotY]) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY, scale: 1.05 })),
         ),
       );
     }
   }
 
-  // 3. Lecturing Professors stationed near key teaching building foyers/halls
+  // 3. Lecturing Professors
   const profModel = models.get('professor_npc');
   if (profModel) {
     const profSpots: Array<[number, number, number]> = [];
-    for (const id of ['teach3a', 'teach1', 'teach2', 'teach5']) {
+    for (const id of ['teach1', 'teach2', 'teach5']) {
       const b = findB(id);
-      if (b) profSpots.push([b.center.x - 4, b.bbox.maxz + 6.5, 0]);
+      if (b && isClearPropSpot(b.center.x - 5, b.bbox.maxz + 10, buildings, terrain, 2.2)) {
+        profSpots.push([b.center.x - 5, b.bbox.maxz + 10, 0]);
+      }
     }
     if (profSpots.length > 0) {
       g.add(
         ModelLoader.createInstancedFromGroup(
           profModel,
-          profSpots.map(([x, z, rotY]) => ({
-            pos: [x, terrain.heightAt(x, z), z] as [number, number, number],
-            rotY,
-            scale: 1.05,
-          })),
+          profSpots.map(([x, z, rotY]) => ({ pos: [x, terrain.heightAt(x, z), z] as [number, number, number], rotY, scale: 1.05 })),
         ),
       );
     }
   }
 
-  // 4. Interactive Adorable USTC Campus Cats (科大校猫 — pet with [E] for +stamina boost!)
+  // 4. Interactive Adorable USTC Campus Cats (real GPS coordinates!)
   const catModel = models.get('campus_cat');
   const catDefs: Array<{ id: string; name: string; x: number; z: number; rotY: number }> = [];
-  const t3a = findB('teach3a');
-  if (t3a) catDefs.push({ id: 'cat_teach3', name: '三教大橘校猫（摸猫回精神力）', x: -813.0, z: -84.0, rotY: 0.7 });
   const wLib = findB('west_library');
-  if (wLib) catDefs.push({ id: 'cat_west_lib', name: '西图学霸橘猫（摸猫回精神力）', x: wLib.center.x + 12, z: wLib.bbox.maxz + 12, rotY: -0.4 });
+  if (wLib && isClearPropSpot(wLib.center.x + 10, wLib.bbox.maxz + 12, buildings, terrain, 1.5)) {
+    catDefs.push({ id: 'cat_west_lib', name: '西图学霸橘猫（摸猫回精神力）', x: wLib.center.x + 10, z: wLib.bbox.maxz + 12, rotY: -0.4 });
+  }
   const dorm6 = findB('mid_dorm6');
-  if (dorm6) catDefs.push({ id: 'cat_dorm6', name: '中区六号楼宿管猫（摸猫回精神力）', x: dorm6.center.x + 6, z: dorm6.bbox.maxz + 5.5, rotY: 0.2 });
-  // Yexi Lake pavilion cat sitting cleanly on the island grass right beside 一心亭 steps!
-  catDefs.push({ id: 'cat_yexi', name: '也西湖一心亭湖猫（摸猫回精神力）', x: -741.2, z: -250.8, rotY: 1.1 });
+  if (dorm6 && isClearPropSpot(dorm6.center.x + 6, dorm6.bbox.maxz + 5.5, buildings, terrain, 1.5)) {
+    catDefs.push({ id: 'cat_dorm6', name: '中区六号楼宿管猫（摸猫回精神力）', x: dorm6.center.x + 6, z: dorm6.bbox.maxz + 5.5, rotY: 0.2 });
+  }
+  const [yexiIx, yexiIz] = campusMeta?.yexi_island_center ?? [-665.4, -279.8];
+  catDefs.push({ id: 'cat_yexi', name: '也西湖一心亭湖猫（摸猫回精神力）', x: yexiIx + 5.2, z: yexiIz + 2.4, rotY: 1.1 });
 
   if (catModel && catDefs.length > 0) {
     g.add(
       ModelLoader.createInstancedFromGroup(
         catModel,
-        catDefs.map((c) => ({
-          pos: [c.x, terrain.heightAt(c.x, c.z), c.z] as [number, number, number],
-          rotY: c.rotY,
-          scale: 1.25,
-        })),
+        catDefs.map((c) => ({ pos: [c.x, terrain.heightAt(c.x, c.z), c.z] as [number, number, number], rotY: c.rotY, scale: 1.25 })),
       ),
     );
   }

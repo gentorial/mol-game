@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
-import type { BuildingInstance, Point2, QuestHudInfo } from '@/types/world';
+import type { BuildingInstance, OsmRoadsData, Point2, QuestHudInfo } from '@/types/world';
 
 interface MinimapProps {
   buildings: BuildingInstance[];
   waterPolys: Array<{ id: string; name: string; polygon: Point2[] }>;
+  osmRoads?: OsmRoadsData | null;
   playerX: number;
   playerZ: number;
   playerYaw: number;
@@ -13,11 +14,12 @@ interface MinimapProps {
 }
 
 /**
- * Circular Anime RPG Radar Minimap with Quest Directional Beacon.
+ * Circular Anime RPG Radar Minimap with Real OSM Roads & Quest Directional Beacon.
  */
 export function Minimap({
   buildings,
   waterPolys,
+  osmRoads,
   playerX,
   playerZ,
   playerYaw,
@@ -61,6 +63,30 @@ export function Minimap({
       ctx.beginPath();
       ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Real OSM Campus Roads & Avenues
+    if (osmRoads?.roads?.length) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const rd of osmRoads.roads) {
+        if (rd.points.length < 2) continue;
+        const p0 = rd.points[0];
+        if (Math.abs(p0[0] - playerX) > span + 180 && Math.abs(p0[1] - playerZ) > span + 180) continue;
+        ctx.beginPath();
+        rd.points.forEach(([x, z], i) => {
+          const sx = toSx(x);
+          const sy = toSy(z);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        });
+        const isMajor = rd.widthM >= 14;
+        ctx.strokeStyle = rd.isTunnel ? 'rgba(130, 95, 190, 0.5)' : isMajor ? 'rgba(72, 84, 102, 0.62)' : 'rgba(125, 134, 146, 0.45)';
+        ctx.lineWidth = Math.max(0.9, rd.widthM * scale * 0.9);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // Water bodies (Yexi Lake, etc.)
@@ -162,7 +188,7 @@ export function Minimap({
     ctx.stroke();
 
     ctx.restore();
-  }, [buildings, waterPolys, playerX, playerZ, playerYaw, quest]);
+  }, [buildings, waterPolys, osmRoads, playerX, playerZ, playerYaw, quest]);
 
   return (
     <button

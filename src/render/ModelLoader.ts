@@ -25,7 +25,10 @@ export class ModelLoader {
       const gltf = await this.loader.loadAsync(url);
       const root = gltf.scene;
       const isTrafficCar = url.includes('traffic_car');
-      this.stylizeToAnimeToon(root, isTrafficCar);
+      const isElevPortal = url.includes('elevator_portal');
+      const isTeach3Bridge = url.includes('teach3_skybridge_hero');
+      const isMembraneOrb = url.includes('membrane_orb');
+      this.stylizeToAnimeToon(root, isTrafficCar, isElevPortal, isTeach3Bridge, isMembraneOrb);
       // Merge identical-material sub-meshes inside every Blender GLB template (~10x draw-call reduction!)
       batchStaticGroup(root);
       this.cache.set(url, root);
@@ -47,12 +50,30 @@ export class ModelLoader {
     return out;
   }
 
-  private stylizeToAnimeToon(root: THREE.Object3D, preserveCarPaint = false): void {
+  private stylizeToAnimeToon(
+    root: THREE.Object3D,
+    preserveCarPaint = false,
+    preserveElevDoors = false,
+    preserveTeach3Crown = false,
+    preserveMembraneRig = false,
+  ): void {
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       obj.castShadow = true;
       obj.receiveShadow = true;
       if (preserveCarPaint && (obj.name.includes('Chassis') || obj.name.includes('Cabin'))) {
+        obj.userData.noBatch = true;
+      }
+      if (preserveElevDoors && (obj.name.includes('DoorLeafL') || obj.name.includes('DoorLeafR'))) {
+        obj.userData.noBatch = true;
+      }
+      if (preserveTeach3Crown && (obj.name.startsWith('Gable') || obj.name.startsWith('Balcony5F'))) {
+        obj.userData.noBatch = true;
+      }
+      if (
+        preserveMembraneRig &&
+        (obj.name.includes('HandLeft') || obj.name.includes('HandRight') || obj.name.includes('OrbBody'))
+      ) {
         obj.userData.noBatch = true;
       }
 

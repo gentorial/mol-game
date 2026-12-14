@@ -13,6 +13,10 @@ export class SkyAndSun {
   private readonly skyDome: THREE.Mesh;
   private readonly sunMembrane: THREE.Group;
   private readonly sunBodyPivot: THREE.Group;
+  private sunHandLeft: THREE.Object3D | null = null;
+  private sunHandRight: THREE.Object3D | null = null;
+  private sunUsingOrbModel = false;
+  private sunWaveClock = 0;
   private readonly sunOutlineMat: THREE.LineBasicMaterial;
   private readonly sunGlowMat: THREE.MeshBasicMaterial;
   private readonly cloudGroup = new THREE.Group();
@@ -81,7 +85,8 @@ export class SkyAndSun {
     this.group.add(this.sunLight);
     this.group.add(this.sunLight.target);
 
-    this.hemiLight = new THREE.HemisphereLight(0xd8eeff, 0x89a977, 0.85);
+    // Warm limestone architectural ground bounce (eliminates sickly olive-green interior ceilings!)
+    this.hemiLight = new THREE.HemisphereLight(0xd8eeff, 0xddd4c2, 0.94);
     this.group.add(this.hemiLight);
 
     // Giant Glowing Sun Membrane (太阳膜):
@@ -101,13 +106,13 @@ export class SkyAndSun {
       fog: false,
     });
 
-    // Outer radiant halo
+    // Outer radiant halo sized grandly for the giant Sky Sun Membrane (太阳膜)!
     const halo = new THREE.Mesh(
-      new THREE.CircleGeometry(105, 32),
+      new THREE.CircleGeometry(198, 36),
       new THREE.MeshBasicMaterial({
         color: 0xffebb0,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.26,
         side: THREE.DoubleSide,
         fog: false,
         depthWrite: false,
@@ -174,6 +179,47 @@ export class SkyAndSun {
     this.update(0, new THREE.Vector3());
   }
 
+  /**
+   * Upgrades the sky Sun Membrane (太阳膜) to the Blender 5.3 Golden-Yellow Worshipping Emoji Orb!
+   * Shines brightly unlit (fog: false) with animated mitten hands waving at sunrise -> bowing at sunset.
+   */
+  setSunOrbModel(template: THREE.Group): void {
+    while (this.sunBodyPivot.children.length > 0) {
+      this.sunBodyPivot.remove(this.sunBodyPivot.children[0]);
+    }
+    const orb = template.clone(true);
+    this.sunHandLeft = null;
+    this.sunHandRight = null;
+    orb.traverse((ch) => {
+      if (!(ch instanceof THREE.Mesh)) return;
+      ch.castShadow = false;
+      ch.receiveShadow = false;
+      const isBodyOrHand =
+        ch.name.includes('OrbBody') || ch.name.includes('HandLeft') || ch.name.includes('HandRight');
+      if (ch.name.includes('HandLeft')) this.sunHandLeft = ch;
+      else if (ch.name.includes('HandRight')) this.sunHandRight = ch;
+
+      const srcMat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+      const baseColor = isBodyOrHand
+        ? new THREE.Color(0xffe24a) // Radiant sunny golden-yellow for the giant 太阳膜!
+        : srcMat && 'color' in srcMat && srcMat.color instanceof THREE.Color
+          ? srcMat.color.clone()
+          : new THREE.Color(0xffffff);
+      const hasVCol = Boolean(ch.geometry?.attributes?.color);
+      ch.material = new THREE.MeshBasicMaterial({
+        color: baseColor,
+        vertexColors: hasVCol,
+        fog: false,
+      });
+    });
+    // Giant unmistakable Sky Sun Membrane (~2.5x larger than before!) centered cleanly on sunBodyPivot!
+    const orbScale = 142;
+    orb.scale.setScalar(orbScale);
+    orb.position.set(0, -0.70 * orbScale, 0);
+    this.sunBodyPivot.add(orb);
+    this.sunUsingOrbModel = true;
+  }
+
   getPhaseLabel(): string {
     const m = this.timeMinutes;
     if (m < 7 * 60 + 30) return '清晨 · 抬头';
@@ -203,13 +249,37 @@ export class SkyAndSun {
 
     // Keep Sky Dome & Sun Membrane cleanly inside camera.far (never clipped to black!)
     this.skyDome.position.copy(focusPos);
-    const dist = 780;
+    const dist = 760;
     this.sunMembrane.position.copy(focusPos).addScaledVector(sunDir, dist);
-    this.sunMembrane.scale.setScalar(0.48);
+    this.sunMembrane.scale.setScalar(0.64);
     this.sunMembrane.lookAt(focusPos);
 
-    // Worship animation: sunrise抬头 (-0.35 rad) -> sunset完全伏地膜拜 (+1.15 rad)
-    this.sunBodyPivot.rotation.x = THREE.MathUtils.lerp(-0.32, 1.18, progress);
+    // Worship animation: sunrise抬头举手欢呼 (Frames 1-6) -> sunset压扁伏地膜拜完成 (Frames 9-15)!
+    this.sunWaveClock += dt > 0 ? dt : 0.016;
+    if (this.sunUsingOrbModel) {
+      const wave = Math.sin(this.sunWaveClock * 3.4);
+      if (progress < 0.55) {
+        // Morning / Midday: grinning & cheerfully waving BOTH chubby mittens high in the sky!
+        this.sunBodyPivot.rotation.x = THREE.MathUtils.lerp(-0.22, 0.08, progress / 0.55);
+        this.sunBodyPivot.scale.set(1.0, 1.0, 1.0);
+        if (this.sunHandLeft) this.sunHandLeft.rotation.set(-0.80 + wave * 0.24, -0.22, 0);
+        if (this.sunHandRight) this.sunHandRight.rotation.set(-0.80 + wave * 0.24, 0.22, 0);
+      } else {
+        // Afternoon -> Sunset: smoothly bows forward and squashes into full kowtow worship!
+        const u = THREE.MathUtils.clamp((progress - 0.55) / 0.45, 0, 1);
+        const su = u * u * (3 - 2 * u);
+        this.sunBodyPivot.rotation.x = THREE.MathUtils.lerp(0.08, 1.18, su);
+        this.sunBodyPivot.scale.set(
+          THREE.MathUtils.lerp(1.0, 1.10, su),
+          THREE.MathUtils.lerp(1.0, 0.78, su),
+          THREE.MathUtils.lerp(1.0, 1.08, su),
+        );
+        if (this.sunHandLeft) this.sunHandLeft.rotation.set(THREE.MathUtils.lerp(-0.72, -0.58, su), THREE.MathUtils.lerp(-0.18, 0.24, su), 0);
+        if (this.sunHandRight) this.sunHandRight.rotation.set(THREE.MathUtils.lerp(-0.72, -0.58, su), THREE.MathUtils.lerp(0.18, -0.24, su), 0);
+      }
+    } else {
+      this.sunBodyPivot.rotation.x = THREE.MathUtils.lerp(-0.32, 1.18, progress);
+    }
 
     // Shadow frustum follows player cleanly
     this.sunLight.position.copy(focusPos).addScaledVector(sunDir, 220);

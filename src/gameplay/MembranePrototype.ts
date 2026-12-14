@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuildingInstance } from '@/types/world';
+import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ToonMaterials } from '@/render/ToonMaterials';
@@ -15,7 +16,12 @@ export interface MembraneActor {
   group: THREE.Group;
   bodyPivot: THREE.Group;
   edgeMat: THREE.LineBasicMaterial;
+  bodyMats: THREE.MeshToonMaterial[];
+  ringMat: THREE.MeshBasicMaterial | null;
+  handLeft: THREE.Object3D | null;
+  handRight: THREE.Object3D | null;
   baseColorHex: number;
+  bodyColorHex: number;
   home: THREE.Vector3;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
@@ -63,6 +69,15 @@ export interface WorshipHitEvent {
  *  - Defeated membranes NEVER vanish: they retreat and enter a non-colliding permanent respectful bow pose!
  *  - 6 Persistent 100% Bosses: 少院4.3 (二教上空), 数/生/化/信 4.3, and 东区操场 3.3 2× speed/jump boss!
  */
+const DEPT_ORB_COLORS: Record<string, number> = {
+  shaopin: 0xffa834, // 少院 · 活力橙金
+  math: 0xff80b5,    // 数院 · 樱花粉
+  physics: 0x58b8ff, // 物院 · 天青蓝
+  chem: 0x52d68a,    // 化院 · 薄荷翠绿
+  info: 0xa47cff,    // 信院 · 电光薰衣紫
+  bio: 0xc6e842,     // 生院 · 青柠黄绿
+};
+
 export class MembranePrototype {
   readonly group = new THREE.Group();
   readonly actors: MembraneActor[] = [];
@@ -70,6 +85,7 @@ export class MembranePrototype {
   private readonly physics: PhysicsWorld;
   private readonly terrain: TerrainSystem;
   private readonly scene: THREE.Scene;
+  private readonly models?: HighPolyModelMap;
   private buildings: BuildingInstance[] = [];
 
   onPlayerWorshipped?: (ev: WorshipHitEvent) => void;
@@ -80,11 +96,13 @@ export class MembranePrototype {
     terrain: TerrainSystem,
     materials: ToonMaterials,
     physics: PhysicsWorld,
+    models?: HighPolyModelMap,
   ) {
     this.scene = scene;
     this.terrain = terrain;
     this.materials = materials;
     this.physics = physics;
+    this.models = models;
     this.group.name = 'membranes-and-sandbox';
     scene.add(this.group);
   }
@@ -93,6 +111,8 @@ export class MembranePrototype {
     for (const a of this.actors) {
       this.group.remove(a.group);
       a.edgeMat.dispose();
+      a.ringMat?.dispose();
+      for (const bm of a.bodyMats) bm.dispose();
     }
     this.actors.length = 0;
   }
@@ -142,7 +162,11 @@ export class MembranePrototype {
       { id: 'boss_info', name: '信院巨佬膜 · 4.3', deptId: 'info', bldgId: 'west_dian1', offX: 16, offZ: 24 },
     ];
     for (const bd of deptBossDefs) {
-      const b = findB(bd.bldgId);
+      const b =
+        findB(bd.bldgId) ??
+        (bd.bldgId === 'mid_applied_chemistry'
+          ? buildings.find((x) => x.name.includes('应用化学'))
+          : undefined);
       if (!b) continue;
       const wx = b.center.x + bd.offX;
       const wz = b.center.z + bd.offZ;
@@ -165,10 +189,9 @@ export class MembranePrototype {
       });
     }
 
-    // East Campus Track Speed Boss: 3.3 GPA, 2× speed & jump, high HP!
-    const t1 = findB('teach1');
-    const trackX = t1 ? t1.center.x + 118 : 1045;
-    const trackZ = t1 ? t1.center.z + 18 : 265;
+    // East Campus Track Speed Boss: 3.3 GPA, 2× speed & jump, high HP (anchored on real OSM East Track!)
+    const trackX = 405;
+    const trackZ = 57;
     this.createMembrane({
       id: 'boss_track',
       name: '东区操场疾风膜 · 3.3',
@@ -272,38 +295,88 @@ export class MembranePrototype {
     const pivot = new THREE.Group();
     root.add(pivot);
 
-    // Real 3D edge-only silhouette (occluded back-edges via invisible depth-writing core!)
-    const occluderMat = new THREE.MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: true,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-    });
     const edgeMat = new THREE.LineBasicMaterial({ color: opts.color });
+    const bodyMats: THREE.MeshToonMaterial[] = [];
+    let ringMat: THREE.MeshBasicMaterial | null = null;
+    let handLeft: THREE.Object3D | null = null;
+    let handRight: THREE.Object3D | null = null;
 
-    const addEdgePart = (geo: THREE.BufferGeometry, px: number, py: number, pz: number, rx = 0, rz = 0) => {
-      const core = new THREE.Mesh(geo, occluderMat);
-      core.position.set(px, py, pz);
-      core.rotation.set(rx, 0, rz);
-      core.renderOrder = 1;
-      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 18), edgeMat);
-      wire.renderOrder = 3;
-      core.add(wire);
-      pivot.add(core);
-    };
+    const bodyColorHex =
+      opts.bossKind === 'track'
+        ? 0xff5c6c
+        : (DEPT_ORB_COLORS[opts.deptId] ?? opts.color ?? 0xffe048);
 
-    // Rounded torso + head + worshipping arms (no legs, explaining why membranes can't ride bicycles!)
-    addEdgePart(new THREE.CapsuleGeometry(0.36, 0.55, 6, 10), 0, 0.62, 0);
-    addEdgePart(new THREE.SphereGeometry(0.3, 12, 8), 0, 1.32, 0.06);
-    addEdgePart(new THREE.CapsuleGeometry(0.11, 0.48, 4, 8), -0.42, 0.92, 0.25, 0.9, 0.2);
-    addEdgePart(new THREE.CapsuleGeometry(0.11, 0.48, 4, 8), 0.42, 0.92, 0.25, 0.9, -0.2);
+    const orbTemplate = this.models?.get('membrane_orb');
+    if (orbTemplate) {
+      // Iconic Blender 5.3 Worshipping Emoji Orb (膜) centered around its true ellipsoid center (0, 0.70, 0)
+      // so rotating & squashing NEVER plunges the orb or hands below ground!
+      const orb = orbTemplate.clone(true);
+      orb.position.set(0, -0.70, 0);
+      orb.traverse((ch) => {
+        if (!(ch instanceof THREE.Mesh)) return;
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+        if (ch.name.includes('HandLeft')) handLeft = ch;
+        else if (ch.name.includes('HandRight')) handRight = ch;
 
-    // Boss crown halo so bosses are immediately recognizable from afar
-    if (opts.isBoss) {
-      const crownGeo = new THREE.TorusGeometry(0.46, 0.035, 6, 18);
-      crownGeo.rotateX(Math.PI * 0.5);
-      addEdgePart(crownGeo, 0, 1.78, 0);
+        if (
+          (ch.name.includes('OrbBody') || ch.name.includes('HandLeft') || ch.name.includes('HandRight')) &&
+          ch.material instanceof THREE.MeshToonMaterial
+        ) {
+          const clonedMat = ch.material.clone();
+          clonedMat.color.setHex(bodyColorHex);
+          clonedMat.emissive.setHex(bodyColorHex);
+          clonedMat.emissiveIntensity = 0.14;
+          ch.material = clonedMat;
+          bodyMats.push(clonedMat);
+        }
+      });
+      pivot.position.set(0, 0.73, 0);
+      pivot.add(orb);
+
+      // Subtle department-colored ground halo ring resting cleanly above ground
+      ringMat = new THREE.MeshBasicMaterial({
+        color: bodyColorHex,
+        transparent: true,
+        opacity: opts.isBoss ? 0.75 : 0.48,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.64, opts.isBoss ? 0.84 : 0.76, 28), ringMat);
+      ring.rotation.x = -Math.PI * 0.5;
+      ring.position.y = 0.05;
+      root.add(ring);
+
+      if (opts.isBoss) {
+        const crown = new THREE.Mesh(
+          new THREE.TorusGeometry(0.46, 0.045, 8, 24),
+          this.materials.getToon(0xffd242, { emissive: 0xffa81e, emissiveIntensity: 0.48 }),
+        );
+        crown.rotation.x = Math.PI * 0.5;
+        crown.position.set(0, 0.92, 0); // Relative to orb center (+0.70 + 0.92 = 1.62m!)
+        pivot.add(crown);
+      }
+    } else {
+      // Headless/fallback silhouette when GLB assets are unavailable
+      const occluderMat = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: true,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
+      const addEdgePart = (geo: THREE.BufferGeometry, px: number, py: number, pz: number, rx = 0, rz = 0) => {
+        const core = new THREE.Mesh(geo, occluderMat);
+        core.position.set(px, py, pz);
+        core.rotation.set(rx, 0, rz);
+        core.renderOrder = 1;
+        const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 18), edgeMat);
+        wire.renderOrder = 3;
+        core.add(wire);
+        pivot.add(core);
+      };
+      addEdgePart(new THREE.SphereGeometry(0.72, 16, 12), 0, 0.72, 0);
+      addEdgePart(new THREE.CapsuleGeometry(0.14, 0.36, 4, 8), -0.62, 0.68, 0.25, 0.8, 0.25);
+      addEdgePart(new THREE.CapsuleGeometry(0.14, 0.36, 4, 8), 0.62, 0.68, 0.25, 0.8, -0.25);
     }
 
     const badge = this.makeNameplate(
@@ -312,7 +385,7 @@ export class MembranePrototype {
       opts.isBoss,
     );
     if (badge) {
-      badge.position.set(0, 2.15, 0);
+      badge.position.set(0, opts.isBoss ? 2.05 : 1.88, 0);
       root.add(badge);
     }
 
@@ -328,7 +401,12 @@ export class MembranePrototype {
       group: root,
       bodyPivot: pivot,
       edgeMat,
+      bodyMats,
+      ringMat,
+      handLeft,
+      handRight,
       baseColorHex: opts.color,
+      bodyColorHex,
       home: new THREE.Vector3(opts.x, opts.y, opts.z),
       pos: new THREE.Vector3(opts.x, opts.y, opts.z),
       vel: new THREE.Vector3(),
@@ -360,10 +438,57 @@ export class MembranePrototype {
       nameplate: badge,
     };
 
+    if (!actor.isFloatingBoss) {
+      actor.pos.y = this.groundHeightForActor(actor.pos.x, actor.pos.z, actor.baseScale);
+    }
     if (opts.defeated) {
       this.applyDefeatedBowPose(actor);
+    } else {
+      this.setOrbPose(actor, -0.10, 0, 1, 1, 1, -0.66, -0.16, -0.66, 0.16, 0.04);
+      actor.group.position.copy(actor.pos);
     }
     this.actors.push(actor);
+  }
+
+  /**
+   * Samples the max terrain elevation across the orb's circular footprint so
+   * NO part of the membrane ever clips underneath sloped terrain!
+   */
+  private groundHeightForActor(x: number, z: number, scale: number): number {
+    const r = Math.min(1.6, 0.68 * scale);
+    return Math.max(
+      this.terrain.heightAt(x, z),
+      this.terrain.heightAt(x + r, z),
+      this.terrain.heightAt(x - r, z),
+      this.terrain.heightAt(x, z + r),
+      this.terrain.heightAt(x, z - r),
+    );
+  }
+
+  /**
+   * Sets orb center-pivoted pose and computes exact vertical bottom clearance
+   * `halfExtentY = hypot(0.70*sy*cos(rx), 0.72*sz*sin(rx)) + clearance` so the orb
+   * ALWAYS rests 100% ABOVE the ground in EVERY pose (including defeated kowtow!).
+   */
+  private setOrbPose(
+    actor: MembraneActor,
+    rx: number,
+    rz: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    hlX: number,
+    hlY: number,
+    hrX: number,
+    hrY: number,
+    extraLift = 0.04,
+  ): void {
+    actor.bodyPivot.rotation.set(rx, 0, rz);
+    actor.bodyPivot.scale.set(sx, sy, sz);
+    const halfY = Math.hypot(0.70 * sy * Math.cos(rx), 0.72 * sz * Math.sin(rx));
+    actor.bodyPivot.position.y = halfY + extraLift;
+    if (actor.handLeft) actor.handLeft.rotation.set(hlX, hlY, 0);
+    if (actor.handRight) actor.handRight.rotation.set(hrX, hrY, 0);
   }
 
   /**
@@ -440,7 +565,7 @@ export class MembranePrototype {
     actor.pos.x -= Math.sin(actor.yaw) * 4.5;
     actor.pos.z -= Math.cos(actor.yaw) * 4.5;
     if (!actor.isFloatingBoss) {
-      actor.pos.y = this.terrain.heightAt(actor.pos.x, actor.pos.z);
+      actor.pos.y = this.groundHeightForActor(actor.pos.x, actor.pos.z, actor.baseScale);
     }
     this.applyDefeatedBowPose(actor);
     if (actor.nameplate) {
@@ -456,10 +581,89 @@ export class MembranePrototype {
   }
 
   private applyDefeatedBowPose(actor: MembraneActor): void {
-    actor.bodyPivot.rotation.set(1.25, 0, 0);
-    actor.bodyPivot.position.y = -0.18;
+    // Frames 9-15 of the worshipping sprite: respectful squashed kowtow bow strictly ABOVE ground!
+    // Hands angled at -0.60 relative to +1.16 body pitch -> net +0.56 rad resting neatly forward above ground!
+    this.setOrbPose(actor, 1.16, 0, 1.10, 0.78, 1.08, -0.60, 0.24, -0.60, -0.24, 0.05);
     actor.edgeMat.color.setHex(0x78a885);
+    actor.ringMat?.color.setHex(0x68b878);
+    // Keep department identity recognizable while softened gently into respectful pastel tint
+    const calm = new THREE.Color(actor.bodyColorHex).lerp(new THREE.Color(0xf6f2e2), 0.32);
+    for (const bm of actor.bodyMats) {
+      bm.color.copy(calm);
+      bm.emissive.copy(calm);
+      bm.emissiveIntensity = 0.08;
+    }
     actor.group.position.copy(actor.pos);
+  }
+
+  /**
+   * Exact synchronized 16-frame worshipping emoji orb cycle (0..1 loop):
+   *  - 0.00..0.44 (Frames 1-6): upright cheering, BOTH chubby mittens waving IN SYNC!
+   *  - 0.44..0.56 (Frames 7-8): smooth forward lean, mittens tucking neatly under cheeks
+   *  - 0.56..0.88 (Frames 9-15): full plump squashed kowtow bow strictly ABOVE ground!
+   *  - 0.88..1.00 (Frame 16): smooth spring right back upright!
+   */
+  private applyWorshipCyclePose(actor: MembraneActor, cycle01: number): void {
+    const t = ((cycle01 % 1) + 1) % 1;
+    if (t < 0.44) {
+      // Frames 1-6: synchronized double-hand cheer wave (2 gentle pulses across frames 1-6!)
+      const u = t / 0.44;
+      const syncWave = Math.sin(u * Math.PI * 3.0);
+      const rx = -0.22 - Math.abs(syncWave) * 0.08;
+      const handPitch = -0.82 + syncWave * 0.24;
+      this.setOrbPose(actor, rx, 0, 1.0, 1.0, 1.0, handPitch, -0.22, handPitch, 0.22, 0.04);
+    } else if (t < 0.56) {
+      // Frames 7-8: smooth dip forward into kowtow bow
+      const u = (t - 0.44) / 0.12;
+      const su = u * u * (3 - 2 * u);
+      this.setOrbPose(
+        actor,
+        THREE.MathUtils.lerp(-0.22, 1.18, su),
+        0,
+        THREE.MathUtils.lerp(1.0, 1.12, su),
+        THREE.MathUtils.lerp(1.0, 0.76, su),
+        THREE.MathUtils.lerp(1.0, 1.10, su),
+        THREE.MathUtils.lerp(-0.82, -0.60, su),
+        THREE.MathUtils.lerp(-0.22, 0.26, su),
+        THREE.MathUtils.lerp(-0.82, -0.60, su),
+        THREE.MathUtils.lerp(0.22, -0.26, su),
+        0.04,
+      );
+    } else if (t < 0.88) {
+      // Frames 9-15: plump squashed kowtow bow flat on ground (ZERO underground clipping!)
+      const u = (t - 0.56) / 0.32;
+      const squish = Math.sin(u * Math.PI) * 0.04;
+      this.setOrbPose(
+        actor,
+        1.18 + squish * 0.3,
+        0,
+        1.12 + squish,
+        0.76 - squish,
+        1.10 + squish,
+        -0.60,
+        0.26,
+        -0.60,
+        -0.26,
+        0.05,
+      );
+    } else {
+      // Frame 16: smooth spring right back up!
+      const u = (t - 0.88) / 0.12;
+      const su = u * u * (3 - 2 * u);
+      this.setOrbPose(
+        actor,
+        THREE.MathUtils.lerp(1.18, -0.22, su),
+        0,
+        THREE.MathUtils.lerp(1.12, 1.0, su),
+        THREE.MathUtils.lerp(0.76, 1.0, su),
+        THREE.MathUtils.lerp(1.10, 1.0, su),
+        THREE.MathUtils.lerp(-0.60, -0.82, su),
+        THREE.MathUtils.lerp(0.26, -0.22, su),
+        THREE.MathUtils.lerp(-0.60, -0.82, su),
+        THREE.MathUtils.lerp(-0.26, 0.22, su),
+        0.04,
+      );
+    }
   }
 
   /**
@@ -540,8 +744,12 @@ export class MembranePrototype {
     // 2. Update each membrane AI, status effects, & worship attack
     for (const m of this.actors) {
       if (m.defeated) {
-        // Gentle breathing respectful bow
-        m.bodyPivot.rotation.x = 1.22 + Math.sin(elapsed * 1.4 + m.phase) * 0.06;
+        // Gentle breathing respectful kowtow bow strictly ABOVE ground (ZERO clipping into terrain!)
+        const breath = Math.sin(elapsed * 1.6 + m.phase) * 0.03;
+        if (!m.isFloatingBoss) {
+          m.pos.y = this.groundHeightForActor(m.pos.x, m.pos.z, m.baseScale);
+        }
+        this.setOrbPose(m, 1.16 + breath, 0, 1.10 + breath * 0.3, 0.78 - breath * 0.25, 1.08 + breath * 0.3, -0.60, 0.24, -0.60, -0.24, 0.05);
         m.group.position.copy(m.pos);
         continue;
       }
@@ -579,13 +787,33 @@ export class MembranePrototype {
         }
       }
 
-      // Update tint & visual scale from heat/freeze/infection/shrink
-      const targetColor = new THREE.Color(m.baseColorHex);
-      if (m.heatLevel > 0.08) targetColor.lerp(new THREE.Color(0xff4a32), Math.min(1, m.heatLevel));
-      else if (m.heatLevel < -0.08) targetColor.lerp(new THREE.Color(0x52c8ff), Math.min(1, -m.heatLevel));
-      if (m.infectedTimer > 0) targetColor.lerp(new THREE.Color(0x66cc44), 0.55);
-      if (m.linearFrozenTimer > 0) targetColor.lerp(new THREE.Color(0xa682ff), 0.6);
-      m.edgeMat.color.copy(targetColor);
+      // Distinct academy department color per membrane + clean status-effect tinting!
+      const statusTint = new THREE.Color(m.bodyColorHex);
+      const ringColor = new THREE.Color(m.bodyColorHex);
+      if (m.heatLevel > 0.08) {
+        const k = Math.min(1, m.heatLevel);
+        statusTint.lerp(new THREE.Color(0xff4a2e), k * 0.78);
+        ringColor.lerp(new THREE.Color(0xff4a32), k);
+      } else if (m.heatLevel < -0.08) {
+        const k = Math.min(1, -m.heatLevel);
+        statusTint.lerp(new THREE.Color(0x52d4ff), k * 0.78);
+        ringColor.lerp(new THREE.Color(0x52c8ff), k);
+      }
+      if (m.infectedTimer > 0) {
+        statusTint.lerp(new THREE.Color(0x64db44), 0.58);
+        ringColor.lerp(new THREE.Color(0x66cc44), 0.7);
+      }
+      if (m.linearFrozenTimer > 0) {
+        statusTint.lerp(new THREE.Color(0xb288ff), 0.62);
+        ringColor.lerp(new THREE.Color(0xa682ff), 0.7);
+      }
+      m.edgeMat.color.copy(ringColor);
+      m.ringMat?.color.copy(ringColor);
+      for (const bm of m.bodyMats) {
+        bm.color.copy(statusTint);
+        bm.emissive.copy(statusTint);
+        bm.emissiveIntensity = 0.14;
+      }
 
       const thermalScale = 1.0 + m.heatLevel * 0.32;
       m.group.scale.setScalar(m.baseScale * m.sizeRatio * thermalScale);
@@ -597,18 +825,22 @@ export class MembranePrototype {
         continue;
       }
 
-      // Floating 少院 4.3 Boss hovering above Teach 2
+      // Floating 少院 4.3 Boss hovering above Teach 2 — faces gently toward player & loops iconic bow-rise cycle (NO spinning!)
       if (m.isFloatingBoss) {
-        m.pos.y = m.home.y + Math.sin(elapsed * 1.1 + m.phase) * 2.2 + Math.max(0, m.heatLevel) * 4;
-        m.yaw += dt * 0.32;
-        m.bodyPivot.rotation.x = 0.32 + Math.sin(elapsed * 0.85) * 0.28;
+        m.pos.y = m.home.y + Math.sin(elapsed * 1.1 + m.phase) * 2.0 + Math.max(0, m.heatLevel) * 4;
+        const bossTargetYaw = Math.atan2(playerPos.x - m.pos.x, playerPos.z - m.pos.z);
+        let bDiff = bossTargetYaw - m.yaw;
+        while (bDiff > Math.PI) bDiff -= Math.PI * 2;
+        while (bDiff < -Math.PI) bDiff += Math.PI * 2;
+        m.yaw += THREE.MathUtils.clamp(bDiff, -0.8 * dt, 0.8 * dt);
+        this.applyWorshipCyclePose(m, (elapsed * 0.36 + m.phase * 0.15) % 1);
         m.group.position.copy(m.pos);
         m.group.rotation.y = m.yaw;
         continue;
       }
 
-      // Apply knockback / tumble velocity + gravity
-      const groundY = this.terrain.heightAt(m.pos.x, m.pos.z);
+      // Apply knockback / tumble velocity + gravity (5-point footprint max height -> ZERO slope clipping!)
+      const groundY = this.groundHeightForActor(m.pos.x, m.pos.z, m.baseScale * m.sizeRatio);
       if (m.heatLevel > 0.42) {
         // Heated red membranes float gently upward!
         m.vel.y = THREE.MathUtils.lerp(m.vel.y, 1.8, dt * 3);
@@ -637,18 +869,20 @@ export class MembranePrototype {
 
       if (m.state === 'tumble') {
         m.stateTimer -= dt;
-        m.bodyPivot.rotation.x += dt * 8.5;
-        m.vel.x *= Math.max(0, 1 - 2.2 * dt);
-        m.vel.z *= Math.max(0, 1 - 2.2 * dt);
+        // Post-smash recovery: stays in squashed kowtow bow briefly then springs right back up (NO head-over-heels spinning!)
+        const recU = THREE.MathUtils.clamp(1 - m.stateTimer / 0.95, 0, 1);
+        this.applyWorshipCyclePose(m, 0.65 + recU * 0.35);
+        m.vel.x *= Math.max(0, 1 - 2.6 * dt);
+        m.vel.z *= Math.max(0, 1 - 2.6 * dt);
         if (m.stateTimer <= 0 && m.pos.y <= groundY + 0.2) {
           m.state = 'patrol';
-          m.bodyPivot.rotation.x = 0.2;
+          this.applyWorshipCyclePose(m, 0.05);
         }
       } else if (m.state === 'windup') {
         m.stateTimer -= dt;
-        // Crouch down preparing worship leap
-        m.bodyPivot.rotation.x = -0.35;
-        m.group.scale.y *= 0.84;
+        // Frames 1-4 joyful synchronized double-hand cheer windup before worship leap!
+        const w = Math.sin(elapsed * 16 + m.phase);
+        this.setOrbPose(m, -0.32, 0, 1.08, 0.88, 1.08, -0.96 + w * 0.22, -0.22, -0.96 + w * 0.22, 0.22, 0.04);
         if (m.stateTimer <= 0) {
           m.state = 'jump_smash';
           m.worshipHitDelivered = false;
@@ -658,8 +892,8 @@ export class MembranePrototype {
           m.vel.set(dirX * jumpDist * 1.15 * m.jumpMult, 7.6 * Math.min(1.45, m.jumpMult), dirZ * jumpDist * 1.15 * m.jumpMult);
         }
       } else if (m.state === 'jump_smash') {
-        // Dramatic forward worship arc!
-        m.bodyPivot.rotation.x = 1.15;
+        // Frames 7-12 clean forward worship dive-smash!
+        this.setOrbPose(m, 1.08, 0, 1.08, 0.84, 1.10, -0.56, 0.24, -0.56, -0.24, 0.04);
         if (!m.worshipHitDelivered && distXZ < 1.85 + m.baseScale * 0.45 && Math.abs(m.pos.y - playerPos.y) < 2.8) {
           m.worshipHitDelivered = true;
           m.attackCooldown = 2.6;
@@ -667,62 +901,70 @@ export class MembranePrototype {
           this.onPlayerWorshipped?.({ membrane: m, knockDir });
         }
         if (m.pos.y <= groundY + 0.08 && m.vel.y < 0) {
-          // Missed or finished smash: rubbery ball tumble bounce (per spec!)
-          m.vel.y = 3.2;
-          m.vel.x *= 0.55;
-          m.vel.z *= 0.55;
+          // Missed or finished smash: brief rubbery bounce into kowtow recovery
+          m.vel.y = 2.6;
+          m.vel.x *= 0.45;
+          m.vel.z *= 0.45;
           m.state = 'tumble';
           m.stateTimer = 0.95;
           m.attackCooldown = Math.max(m.attackCooldown, 2.0);
         }
       } else {
-        // Patrol or Chase with bounded turn rate (lets player circle to see real 3D side!)
+        // Patrol or Chase: NO random circling!
+        // Idle membranes stay anchored at their campus spot facing the player/plaza and looping
+        // the iconic 16-frame 趴下叩拜 ↔ 抬头举手欢呼 cycle!
         const chasing = aggroAllowed && distXZ < aggroRange;
         m.state = chasing ? 'chase' : 'patrol';
 
-        const targetYaw = chasing
-          ? Math.atan2(dx, dz)
-          : Math.atan2(
-              m.home.x + Math.cos(elapsed * 0.38 + m.phase) * 5.5 - m.pos.x,
-              m.home.z + Math.sin(elapsed * 0.38 + m.phase) * 5.5 - m.pos.z,
-            );
+        // Gently face player when within view (45m), otherwise hold calm initial plaza facing (ZERO spinning!)
+        const lookAtPlayer = chasing || distXZ < 42;
+        if (lookAtPlayer) {
+          const targetYaw = Math.atan2(dx, dz);
+          let diff = targetYaw - m.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const maxTurn = (chasing ? 1.85 : 1.1) * slowFactor * dt;
+          m.yaw += THREE.MathUtils.clamp(diff, -maxTurn, maxTurn);
 
-        let diff = targetYaw - m.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        const maxTurn = (1.65 + (m.isBoss ? 0.4 : 0)) * slowFactor * dt;
-        m.yaw += THREE.MathUtils.clamp(diff, -maxTurn, maxTurn);
+          if (chasing) {
+            // Advance straight toward player only during the upright/rising phase of the bow-rise loop!
+            const cycleT = (elapsed * 0.62 * m.speedMult + m.phase * 0.2) % 1;
+            const strideFactor = cycleT < 0.46 || cycleT > 0.86 ? 1.0 : 0.25;
+            const moveSpd = 3.4 * m.speedMult * slowFactor * strideFactor;
+            const nextX = m.pos.x + Math.sin(m.yaw) * moveSpd * dt;
+            const nextZ = m.pos.z + Math.cos(m.yaw) * moveSpd * dt;
+            if (!this.isInsideBuilding(nextX, nextZ)) {
+              m.pos.x = nextX;
+              m.pos.z = nextZ;
+            }
 
-        const moveSpd = (chasing ? 3.2 : 1.15) * m.speedMult * slowFactor;
-        const nextX = m.pos.x + Math.sin(m.yaw) * moveSpd * dt;
-        const nextZ = m.pos.z + Math.cos(m.yaw) * moveSpd * dt;
-        if (!this.isInsideBuilding(nextX, nextZ)) {
-          m.pos.x = nextX;
-          m.pos.z = nextZ;
-        } else {
-          m.yaw += Math.PI * 0.75 * dt;
+            // Launch worship jump-smash when close & aligned!
+            const jumpRange = 5.4 * m.jumpMult + m.baseScale * 0.6;
+            if (distXZ < jumpRange && Math.abs(diff) < 0.75 && m.attackCooldown <= 0 && m.pos.y <= groundY + 0.5) {
+              m.state = 'windup';
+              m.stateTimer = 0.42;
+            }
+          }
         }
 
-        // Launch worship jump-smash when close & aligned!
-        const jumpRange = 5.4 * m.jumpMult + m.baseScale * 0.6;
-        if (chasing && distXZ < jumpRange && Math.abs(diff) < 0.75 && m.attackCooldown <= 0 && m.pos.y <= groundY + 0.5) {
-          m.state = 'windup';
-          m.stateTimer = 0.42;
-        }
+        // Pure iconic 16-frame 抬头举手欢呼 ↔ 趴下叩拜 ↔ 起来 loop!
+        const cycleSpeed = chasing ? 0.62 * m.speedMult : 0.44;
+        const cycleT = (elapsed * cycleSpeed + m.phase * 0.2) % 1;
+        this.applyWorshipCyclePose(m, cycleT);
 
-        const hop = m.heatLevel > 0.42 ? 0 : Math.abs(Math.sin(elapsed * 4.2 * m.speedMult + m.phase)) * 0.38;
+        // Keep seated cleanly on terrain when not airborne/heated
         if (m.pos.y <= groundY + 0.5 && m.vel.y <= 0 && m.heatLevel <= 0.42) {
-          m.pos.y = groundY + hop;
+          // Small cheerful pop right as it springs upright from the bow!
+          const risePop = cycleT >= 0.88 ? Math.sin(((cycleT - 0.88) / 0.12) * Math.PI) * 0.16 : 0;
+          m.pos.y = groundY + risePop;
         }
-        m.bodyPivot.rotation.x = 0.22 + Math.sin(elapsed * 4.2 + m.phase) * 0.25;
 
-        // Stuck-detection escape hop (per spec Section 7)
+        // Stuck-detection escape hop
         m.stuckCheckTimer += dt;
         if (m.stuckCheckTimer >= 2.2) {
           m.stuckCheckTimer = 0;
           if (chasing && m.pos.distanceTo(m.lastStuckPos) < 0.45) {
             m.vel.y = 5.2;
-            m.yaw += (Math.random() - 0.5) * Math.PI;
           }
           m.lastStuckPos.copy(m.pos);
         }
@@ -739,7 +981,7 @@ export class MembranePrototype {
         m.vel.z *= -0.3;
       }
       m.pos.y += m.vel.y * dt;
-      const newGround = this.terrain.heightAt(m.pos.x, m.pos.z);
+      const newGround = this.groundHeightForActor(m.pos.x, m.pos.z, m.baseScale * m.sizeRatio);
       if (m.pos.y < newGround) {
         m.pos.y = newGround;
         if (m.vel.y < 0) m.vel.y = 0;

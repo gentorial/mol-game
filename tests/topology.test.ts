@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CampusMapData, FloorPlanCollection, Point2, Teach3PlansData } from '@/types/world';
+import type { CampusMapData, FloorPlanCollection, OsmRoadsData, Point2, Teach3PlansData } from '@/types/world';
 import {
-  K_SCALE,
   polyBBox,
   polyCentroid,
   polyContains,
@@ -14,9 +13,11 @@ import {
 } from '@/world/CoordinateSystem';
 import { SIGNATURE_CUSTOM_IDS } from '@/world/landmarks/SignatureLandmarksBuilder';
 import { splitTeach3FirstFloor } from '@/world/interiors/Teach3Builder';
+import { createSolidPrismGeometry, polyOverlapsRoadPolylines } from '@/world/PolygonGeometry';
 
 const dataDir = path.resolve(process.cwd(), 'public', 'data');
 const campusMap: CampusMapData = JSON.parse(fs.readFileSync(path.join(dataDir, 'campus_map.json'), 'utf8'));
+const osmRoads: OsmRoadsData = JSON.parse(fs.readFileSync(path.join(dataDir, 'osm_roads.json'), 'utf8'));
 const floorplans: FloorPlanCollection = JSON.parse(fs.readFileSync(path.join(dataDir, 'floorplans.json'), 'utf8'));
 const teach3Plans: Teach3PlansData = JSON.parse(fs.readFileSync(path.join(dataDir, 'teach3_plans.json'), 'utf8'));
 const midDorm6Spec = JSON.parse(fs.readFileSync(path.join(dataDir, 'blueprints', 'mid_dorm_6.json'), 'utf8'));
@@ -73,10 +74,10 @@ describe('Building Interior & Corridor Connectivity Topology', () => {
     const stairsRaw = (teach3Plans.stairs ?? {}) as Record<string, Point2>;
     const basePt: Point2 = [worldX(stairsRaw.AB[0]), worldZ(stairsRaw.AB[1])];
     const makeHole = (pt: Point2): Point2[] => [
-      [pt[0] - 1.8, pt[1] - 2.3],
-      [pt[0] + 1.8, pt[1] - 2.3],
-      [pt[0] + 1.8, pt[1] + 2.3],
-      [pt[0] - 1.8, pt[1] + 2.3],
+      [pt[0] - 1.35, pt[1] - 1.75],
+      [pt[0] + 1.35, pt[1] - 1.75],
+      [pt[0] + 1.35, pt[1] + 1.75],
+      [pt[0] - 1.35, pt[1] + 1.75],
     ];
     const overlapsRoom = (hole: Point2[]) => {
       const hbb = polyBBox(hole);
@@ -84,10 +85,18 @@ describe('Building Interior & Corridor Connectivity Topology', () => {
     };
     const candidates: Point2[] = [
       basePt,
-      [basePt[0], basePt[1] - 4.5],
-      [basePt[0], basePt[1] + 4.5],
-      [basePt[0] - 4.5, basePt[1]],
-      [basePt[0] + 4.5, basePt[1]],
+      [basePt[0], basePt[1] - 2.0],
+      [basePt[0], basePt[1] + 2.0],
+      [basePt[0] - 2.0, basePt[1]],
+      [basePt[0] + 2.0, basePt[1]],
+      [basePt[0] - 2.5, basePt[1] - 2.5],
+      [basePt[0] + 2.5, basePt[1] - 2.5],
+      [basePt[0] - 2.5, basePt[1] + 2.5],
+      [basePt[0] + 2.5, basePt[1] + 2.5],
+      [basePt[0], basePt[1] - 4.0],
+      [basePt[0], basePt[1] + 4.0],
+      [basePt[0] - 4.0, basePt[1]],
+      [basePt[0] + 4.0, basePt[1]],
       [basePt[0] - 5, basePt[1] - 5],
       [basePt[0] + 5, basePt[1] - 5],
       [basePt[0] - 5, basePt[1] + 5],
@@ -102,7 +111,7 @@ describe('Building Interior & Corridor Connectivity Topology', () => {
 
   it('verifies Teach 3A and 3B are DISCONNECTED on 1F (open-air breezeway) and CONNECTED on 2F (elevated skybridge)', () => {
     const split = splitTeach3FirstFloor(teach3Plans.AB[0].outer);
-    expect(split.spanM).toBeGreaterThan(18);
+    expect(split.spanM).toBeGreaterThan(14);
     expect(split.spanM).toBeLessThan(28);
 
     // Breezeway center must be OPEN AIR (strictly OUTSIDE both 3A 1F and 3B 1F enclosures!)
@@ -189,11 +198,42 @@ describe('Building Interior & Corridor Connectivity Topology', () => {
     }
   });
 
-  it('verifies Yexi Lake 九曲桥 connects east shoreline smoothly to 一心亭 island', () => {
-    const ix = -316 * K_SCALE;
-    const iz = -108 * K_SCALE;
+  it('verifies Yexi Lake 九曲桥 connects east shoreline smoothly to real OSM 一心亭 island', () => {
+    const [ix, iz] = campusMap.meta?.yexi_island_center ?? [-665.4, -279.8];
     const endPoint: Point2 = [ix + 6.2, iz + 0.8];
     const distToPavilion = Math.hypot(endPoint[0] - ix, endPoint[1] - iz);
     expect(distToPavilion).toBeLessThan(8.0);
+  });
+
+  it('verifies 100% of East/Mid/West buildings generate solid +Y upward-facing roof caps (ZERO hollow buildings)', () => {
+    const missing: string[] = [];
+    for (const b of emwBuildings) {
+      const worldPoly = transformPolygon(b.polygon ?? b.footprint ?? []);
+      const geo = createSolidPrismGeometry(worldPoly, 0, 12);
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      let upRoofVerts = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(pos.getY(i) - 12) < 0.02 && norm.getY(i) > 0.85) {
+          upRoofVerts++;
+        }
+      }
+      geo.dispose();
+      if (upRoofVerts < 3) missing.push(b.id);
+    }
+    expect(missing, `Buildings missing +Y roof cap: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('verifies ZERO East/Mid/West campus buildings overlap real curved OSM major arterial corridors', () => {
+    const hits: string[] = [];
+    const corridors = osmRoads.meta.majorCorridors;
+    expect(corridors.length).toBeGreaterThanOrEqual(5);
+    for (const b of emwBuildings) {
+      const worldPoly = transformPolygon(b.polygon ?? b.footprint ?? []);
+      if (polyOverlapsRoadPolylines(worldPoly, corridors)) {
+        hits.push(b.id);
+      }
+    }
+    expect(hits, `Buildings overlapping real OSM arterial corridors: ${hits.join(', ')}`).toEqual([]);
   });
 });

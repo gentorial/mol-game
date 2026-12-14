@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '@/core/GameEngine';
-import type { BuildingInstance, HudSnapshot, Point2, TeleportLocation } from '@/types/world';
+import type { BuildingInstance, HudSnapshot, OsmRoadsData, Point2, TeleportLocation } from '@/types/world';
 import { DEPTS, SUBJECTS, gpaRankName } from '@/gameplay/GameData';
 import type { PlayerSettings } from '@/gameplay/SaveManager';
 import { Minimap } from '@/ui/Minimap';
@@ -29,6 +29,7 @@ export function App() {
   const [teleports, setTeleports] = useState<TeleportLocation[]>([]);
   const [buildings, setBuildings] = useState<BuildingInstance[]>([]);
   const [waterPolys, setWaterPolys] = useState<Array<{ id: string; name: string; polygon: Point2[] }>>([]);
+  const [osmRoads, setOsmRoads] = useState<OsmRoadsData | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [modal, setModal] = useState<'none' | 'map' | 'transcript' | 'settings'>('none');
   const [settings, setSettings] = useState<PlayerSettings | null>(null);
@@ -61,6 +62,7 @@ export function App() {
         setTeleports(campus.teleports);
         setBuildings(campus.buildings);
         setWaterPolys(campus.waterPolys);
+        setOsmRoads(campus.osmRoads);
         setSettings({ ...engine.settings });
         setReady(true);
       })
@@ -154,6 +156,7 @@ export function App() {
             <Minimap
               buildings={buildings}
               waterPolys={waterPolys}
+              osmRoads={osmRoads}
               playerX={hud.x}
               playerZ={hud.z}
               playerYaw={hud.yaw}
@@ -256,6 +259,17 @@ export function App() {
                     style={{ width: `${Math.max(2, hud.nearestBoss.hpRatio * 100)}%` }}
                   />
                 </div>
+              </div>
+            )}
+
+            {/* Live 3D Elevator Ride Status Bar */}
+            {hud.elevatorRide && (
+              <div className="elev-ride-banner">
+                <span className="elev-led-num">
+                  {hud.elevatorRide.direction === 'up' ? '▲' : '▼'}{' '}
+                  {String(hud.elevatorRide.currentFloor).padStart(2, '0')}F
+                </span>
+                <strong>{hud.elevatorRide.statusText}</strong>
               </div>
             )}
           </div>
@@ -412,11 +426,59 @@ export function App() {
             />
           )}
 
+          {/* Interactive Stainless Elevator Floor Selector Panel */}
+          {hud.elevatorPanel && (
+            <div className="modal-backdrop" onClick={() => engineRef.current?.closeElevatorPanel()}>
+              <div className="elev-cop-modal" onClick={(e) => e.stopPropagation()}>
+                <div className="elev-cop-header">
+                  <span>中区六号楼 · 1# 客梯</span>
+                  <button
+                    type="button"
+                    className="elev-cop-close"
+                    onClick={() => engineRef.current?.closeElevatorPanel()}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="elev-cop-screen">
+                  <span className="elev-cop-arrow">
+                    {hud.elevatorPanel.currentFloor >= 11 ? '▼' : '▲'}
+                  </span>
+                  <strong>{String(hud.elevatorPanel.currentFloor).padStart(2, '0')}F</strong>
+                  <small>当前楼层</small>
+                </div>
+                <div className="elev-cop-grid">
+                  {[...hud.elevatorPanel.floors].reverse().map((fl) => {
+                    const isHere = fl === hud.elevatorPanel?.currentFloor;
+                    const desc =
+                      fl === 11 ? '1114 宿舍 / 顶层' : fl === 2 ? '二层连廊大厅 / 通往矮楼出口' : '一层非住宅区';
+                    return (
+                      <button
+                        key={fl}
+                        type="button"
+                        disabled={isHere}
+                        className={`elev-floor-btn ${isHere ? 'current' : ''}`}
+                        onClick={() => engineRef.current?.startElevatorRide(fl)}
+                      >
+                        <span className="elev-btn-circle">{fl}</span>
+                        <div className="elev-btn-meta">
+                          <strong>{fl}F</strong>
+                          <small>{isHere ? '当前所在楼层' : desc}</small>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Modals */}
           {modal === 'map' && (
             <FullMapModal
               buildings={buildings}
               waterPolys={waterPolys}
+              osmRoads={osmRoads}
               teleports={teleports}
               playerX={hud.x}
               playerZ={hud.z}

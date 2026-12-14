@@ -4,6 +4,7 @@ import type {
   CampusMapData,
   FacadeRefMap,
   FloorPlanCollection,
+  OsmRoadsData,
   Teach3PlansData,
   WestGradeData,
 } from '@/types/world';
@@ -31,7 +32,7 @@ export const HIGH_POLY_MODEL_URLS: Record<string, string> = {
   bike_campus: '/models/props/bike_campus.glb',
   ebike_campus: '/models/props/ebike_campus.glb',
   statue_bronze: '/models/props/statue_bronze.glb',
-  // Hero Landmarks — West Core + West Batch 2 + Mid + East Showcase (13)
+  // Hero Landmarks — West Core + West Batch 2 + Mid + East Showcase (26)
   yexi_pavilion: '/models/landmarks/yexi_pavilion.glb',
   west_library_hero: '/models/landmarks/west_library_hero.glb',
   west_activity_hero: '/models/landmarks/west_activity_hero.glb',
@@ -40,7 +41,16 @@ export const HIGH_POLY_MODEL_URLS: Record<string, string> = {
   stone_lion: '/models/landmarks/stone_lion.glb',
   mid_gym_roof_hero: '/models/landmarks/mid_gym_roof_hero.glb',
   mid_training_dome: '/models/landmarks/mid_training_dome.glb',
+  mid_swim_hall_hero: '/models/landmarks/mid_swim_hall_hero.glb',
+  mid_ai_pavilion_hero: '/models/landmarks/mid_ai_pavilion_hero.glb',
+  mid_dorm_podium_wing: '/models/landmarks/mid_dorm_podium_wing.glb',
+  mid_dorm_tower_hero: '/models/landmarks/mid_dorm_tower_hero.glb',
   east_auditorium_hero: '/models/landmarks/east_auditorium_hero.glb',
+  east_old_library_hero: '/models/landmarks/east_old_library_hero.glb',
+  east_water_hall_hero: '/models/landmarks/east_water_hall_hero.glb',
+  east_library_hero: '/models/landmarks/east_library_hero.glb',
+  east_dorm_pitched_hero: '/models/landmarks/east_dorm_pitched_hero.glb',
+  teach3_skybridge_hero: '/models/landmarks/teach3_skybridge_hero.glb',
   west_synchrotron_hero: '/models/landmarks/west_synchrotron_hero.glb',
   west_life_science_hero: '/models/landmarks/west_life_science_hero.glb',
   west_canteen_hero: '/models/landmarks/west_canteen_hero.glb',
@@ -49,7 +59,8 @@ export const HIGH_POLY_MODEL_URLS: Record<string, string> = {
   east_tower16_hero: '/models/landmarks/east_tower16_hero.glb',
   east_material_b_hero: '/models/landmarks/east_material_b_hero.glb',
   east_canteen_hero: '/models/landmarks/east_canteen_hero.glb',
-  // Campus Entities, NPCs, Vehicles & Viaduct Kit (10)
+  // Campus Entities, NPCs, Vehicles & Viaduct Kit (11)
+  membrane_orb: '/models/entities/membrane_orb.glb',
   campus_shuttle_bus: '/models/entities/campus_shuttle_bus.glb',
   traffic_car: '/models/entities/traffic_car.glb',
   bus_stop_ustc: '/models/entities/bus_stop_ustc.glb',
@@ -60,10 +71,18 @@ export const HIGH_POLY_MODEL_URLS: Record<string, string> = {
   trash_bin_recycle: '/models/entities/trash_bin_recycle.glb',
   flowerbed_anime: '/models/entities/flowerbed_anime.glb',
   viaduct_pier: '/models/entities/viaduct_pier.glb',
+  // High-Poly Architectural Interior Kit (6)
+  elevator_portal: '/models/interiors/elevator_portal.glb',
+  elevator_cabin: '/models/interiors/elevator_cabin.glb',
+  dorm_door_unit: '/models/interiors/dorm_door_unit.glb',
+  fire_hydrant_cabinet: '/models/interiors/fire_hydrant_cabinet.glb',
+  corridor_led_fixture: '/models/interiors/corridor_led_fixture.glb',
+  water_dispenser_ustc: '/models/interiors/water_dispenser_ustc.glb',
 };
 
 export interface LoadedCampusAssets {
   campusMap: CampusMapData;
+  osmRoads: OsmRoadsData;
   floorplans: FloorPlanCollection;
   teach3Plans: Teach3PlansData;
   blueRoads: BlueRoadsData;
@@ -92,9 +111,10 @@ export async function loadCampusAssets(
   for (const [k, u] of Object.entries(HIGH_POLY_MODEL_URLS)) {
     resolvedModels[k] = assetUrl(u);
   }
-  const [campusMap, floorplans, teach3Plans, blueRoads, eastAxes, westGrade, facadeRefs, models] =
+  const [campusMap, osmRoads, floorplans, teach3Plans, blueRoads, eastAxes, westGrade, facadeRefs, models] =
     await Promise.all([
       fetchJson<CampusMapData>('/data/campus_map.json'),
+      fetchJson<OsmRoadsData>('/data/osm_roads.json'),
       fetchJson<FloorPlanCollection>('/data/floorplans.json'),
       fetchJson<Teach3PlansData>('/data/teach3_plans.json'),
       fetchJson<BlueRoadsData>('/data/blue_roads.json'),
@@ -106,6 +126,7 @@ export async function loadCampusAssets(
   onProgress?.(58, `已加载 ${models.size} 套 Blender 高模，正在初始化 Rapier3D 物理世界...`);
   return {
     campusMap,
+    osmRoads,
     floorplans,
     teach3Plans,
     blueRoads,

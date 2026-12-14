@@ -30,7 +30,62 @@ export class BlueprintBuilder {
   private readonly models?: HighPolyModelMap;
   private readonly deskTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: [number, number, number] }> = [];
   private readonly loftTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: [number, number, number] }> = [];
+  private readonly doorTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  private readonly ledTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  private readonly hydrantTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  private readonly dispenserTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
   private finalized = false;
+
+  addDoorProp(x: number, y: number, z: number, rotY: number, scale = 1.0): void {
+    this.doorTransforms.push({ pos: [x, y, z], rotY, scale });
+  }
+
+  addLedProp(x: number, y: number, z: number, rotY = 0, scale = 1.0): void {
+    this.ledTransforms.push({ pos: [x, y, z], rotY, scale });
+  }
+
+  addHydrantProp(x: number, y: number, z: number, rotY = 0, scale = 1.0): void {
+    this.hydrantTransforms.push({ pos: [x, y, z], rotY, scale });
+  }
+
+  addDispenserProp(x: number, y: number, z: number, rotY = 0, scale = 1.0): void {
+    this.dispenserTransforms.push({ pos: [x, y, z], rotY, scale });
+  }
+
+  /**
+   * Builds crisp 3-step granite entrance stairs bridging ground up to finished 1F floor datum.
+   */
+  addEntranceSteps(
+    mx: number,
+    mz: number,
+    nx: number,
+    nz: number,
+    rotY: number,
+    width: number,
+    topY: number,
+    drop = 0.45,
+  ): void {
+    const stepMat = this.materials.getTexturedToon('granitePlaza', 1, 1, 0xe4dfd4);
+    const steps = 3;
+    const stepH = drop / steps;
+    const stepD = 0.48;
+    for (let s = 0; s < steps; s++) {
+      const sy = topY - (s + 0.5) * stepH;
+      const out = 0.34 + s * stepD;
+      const sx = mx + nx * out;
+      const sz = mz + nz * out;
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(width + 0.6 + s * 0.35, stepH + 0.08, stepD + 0.08),
+        stepMat,
+      );
+      mesh.position.set(sx, sy, sz);
+      mesh.rotation.y = rotY;
+      mesh.receiveShadow = true;
+      this.materials.addOutline(mesh, 26, this.materials.inkSoftColor);
+      this.group.add(mesh);
+      this.physics.addBoxCollider(sx, sy, sz, (width + 0.6 + s * 0.35) * 0.5, (stepH + 0.08) * 0.5, (stepD + 0.08) * 0.5, rotY);
+    }
+  }
 
   constructor(name: string, materials: ToonMaterials, physics: PhysicsWorld, models?: HighPolyModelMap) {
     this.group.name = name;
@@ -49,6 +104,7 @@ export class BlueprintBuilder {
     color: number,
     holes: Point2[][] = [],
     collide = true,
+    overrideMat?: THREE.Material,
   ): void {
     if (outer.length < 3) return;
     // Use ShapeUtils.triangulateShape directly in local centroid coords to avoid
@@ -61,6 +117,8 @@ export class BlueprintBuilder {
 
     const botY = topY - thickness;
     const verts: number[] = [];
+    const uvs: number[] = [];
+    const uvScale = 0.42; // Crisp ~2.4m tile repeat for interior ceramic & ceiling tiles!
     // Top cap (+Y facing) & bottom cap (-Y facing)
     for (const [i, j, k] of tris) {
       const a = allPts[i];
@@ -68,7 +126,9 @@ export class BlueprintBuilder {
       const c = allPts[k];
       if (!a || !b || !c) continue;
       verts.push(a[0], topY, a[1], c[0], topY, c[1], b[0], topY, b[1]);
+      uvs.push(a[0] * uvScale, a[1] * uvScale, c[0] * uvScale, c[1] * uvScale, b[0] * uvScale, b[1] * uvScale);
       verts.push(a[0], botY, a[1], b[0], botY, b[1], c[0], botY, c[1]);
+      uvs.push(a[0] * uvScale, a[1] * uvScale, b[0] * uvScale, b[1] * uvScale, c[0] * uvScale, c[1] * uvScale);
     }
     // Perimeter & hole edge thickness quads
     for (const ring of [outer, ...validHoles]) {
@@ -79,15 +139,17 @@ export class BlueprintBuilder {
           a[0], botY, a[1], b[0], botY, b[1], b[0], topY, b[1],
           a[0], botY, a[1], b[0], topY, b[1], a[0], topY, a[1],
         );
+        uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
       }
     }
 
     if (verts.length < 9) return;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.computeVertexNormals();
 
-    const mesh = new THREE.Mesh(geo, this.materials.getToon(color, { doubleSide: true }));
+    const mesh = new THREE.Mesh(geo, overrideMat ?? this.materials.getToon(color, { doubleSide: true }));
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     this.materials.addOutline(mesh, 28, this.materials.inkSoftColor);
@@ -110,6 +172,7 @@ export class BlueprintBuilder {
     thickness: number,
     color: number,
     hole?: { minX: number; maxX: number; minZ: number; maxZ: number },
+    overrideMat?: THREE.Material,
   ): void {
     if (!hole) {
       const w = maxX - minX;
@@ -119,7 +182,7 @@ export class BlueprintBuilder {
       const cz = (minZ + maxZ) * 0.5;
       const cy = topY - thickness * 0.5;
       const geo = new THREE.BoxGeometry(w, thickness, d);
-      const mesh = new THREE.Mesh(geo, this.materials.getToon(color));
+      const mesh = new THREE.Mesh(geo, overrideMat ?? this.materials.getToon(color));
       mesh.position.set(cx, cy, cz);
       mesh.receiveShadow = true;
       mesh.castShadow = true;
@@ -134,10 +197,10 @@ export class BlueprintBuilder {
     const hMaxX = Math.min(maxX, hole.maxX);
     const hMinZ = Math.max(minZ, hole.minZ);
     const hMaxZ = Math.min(maxZ, hole.maxZ);
-    this.addRectSlab(minX, maxX, minZ, hMinZ, topY, thickness, color);
-    this.addRectSlab(minX, maxX, hMaxZ, maxZ, topY, thickness, color);
-    this.addRectSlab(minX, hMinX, hMinZ, hMaxZ, topY, thickness, color);
-    this.addRectSlab(hMaxX, maxX, hMinZ, hMaxZ, topY, thickness, color);
+    this.addRectSlab(minX, maxX, minZ, hMinZ, topY, thickness, color, undefined, overrideMat);
+    this.addRectSlab(minX, maxX, hMaxZ, maxZ, topY, thickness, color, undefined, overrideMat);
+    this.addRectSlab(minX, hMinX, hMinZ, hMaxZ, topY, thickness, color, undefined, overrideMat);
+    this.addRectSlab(hMaxX, maxX, hMinZ, hMaxZ, topY, thickness, color, undefined, overrideMat);
   }
 
   /**
@@ -188,7 +251,10 @@ export class BlueprintBuilder {
 
       const geo = new THREE.BoxGeometry(segLen, segH, thickness);
       if (overrideMat) {
-        // World-space UV scaling so masonry/pebble-dash textures never stretch on narrow piers or lintels
+        // World-space UV scaling so masonry/pebble-dash textures never stretch on narrow piers or lintels,
+        // and floor-relative V mapping for interior wainscot walls so baseboard & tile height stay exact per floor!
+        const floorRelV = Boolean(overrideMat.userData?.floorRelativeV);
+        const segCenterYRel = (b0 + b1) * 0.5;
         const uv = geo.attributes.uv;
         const pos = geo.attributes.position;
         const norm = geo.attributes.normal;
@@ -198,9 +264,12 @@ export class BlueprintBuilder {
           const px = pos.getX(i);
           const py = pos.getY(i);
           const pz = pos.getZ(i);
+          const vCoord = floorRelV
+            ? Math.max(0.002, Math.min(0.998, (py + segCenterYRel) / height))
+            : (py + cy) * 0.22;
           if (ny > 0.5) uv.setXY(i, (px + midS) * 0.22, pz * 0.22);
-          else if (nx > 0.5) uv.setXY(i, pz * 0.22, (py + cy) * 0.22);
-          else uv.setXY(i, (px + midS) * 0.22, (py + cy) * 0.22);
+          else if (nx > 0.5) uv.setXY(i, pz * 0.22, vCoord);
+          else uv.setXY(i, (px + midS) * (floorRelV ? 0.30 : 0.22), vCoord);
         }
         uv.needsUpdate = true;
       }
@@ -293,8 +362,17 @@ export class BlueprintBuilder {
   }
 
   /**
-   * Builds a walkable switchback (two-flight) staircase connecting baseY to baseY + rise.
-   * Uses smooth stepped risers (<=0.18m) so Rapier's CharacterController climbs effortlessly.
+   * Builds an architecturally accurate, walkable switchback (two-flight) staircase connecting
+   * `baseY` to `baseY + rise` strictly inside the shaft footprint `[cx ± widthX/2] × [cz ± depthZ/2]`.
+   *
+   * Local orientation (when `orientYaw = 0`):
+   *  - `+Z` edge (`+depthZ/2`): MAIN FLOOR ENTRY / ARRIVAL EDGE (flush with floor landing slab at `y = 0` & `y = rise`!)
+   *  - `-Z` edge (`-depthZ/2`): HALF-STORY MID-LANDING at `y = rise / 2` (typically under stairwell window!)
+   *  - Flight 1 (West / `-X` half): climbs from `+Z` (`y = 0`) toward `-Z` (`y = rise / 2`)
+   *  - Flight 2 (East / `+X` half): returns from `-Z` (`y = rise / 2`) back to `+Z` (`y = rise`, flush with upper landing!)
+   *
+   * Includes solid sloped stair soffits, true pitch-aligned diagonal wooden handrails & balustrades
+   * (ZERO floating horizontal guard boards!), and smooth <=0.175m Rapier-climbable risers.
    */
   addSwitchbackStair(
     cx: number,
@@ -304,6 +382,7 @@ export class BlueprintBuilder {
     baseY: number,
     rise: number,
     orientYaw = 0,
+    opts?: { enclosed?: boolean },
   ): void {
     const stairGroup = new THREE.Group();
     stairGroup.position.set(cx, baseY, cz);
@@ -311,12 +390,14 @@ export class BlueprintBuilder {
 
     const halfW = widthX * 0.5;
     const halfD = depthZ * 0.5;
-    const landingD = Math.min(1.35, depthZ * 0.28);
-    const runD = Math.max(1.4, depthZ - landingD * 2);
-    const flightW = halfW - 0.08;
-    const stepsPerFlight = Math.max(6, Math.round((rise * 0.5) / 0.175));
+    const midLandingD = Math.min(1.22, Math.max(0.88, depthZ * 0.30));
+    const runD = Math.max(1.4, depthZ - midLandingD);
+    const wellGap = Math.min(0.16, widthX * 0.045);
+    const flightW = Math.max(0.85, halfW - wellGap * 0.5);
+    const stepsPerFlight = Math.max(7, Math.round((rise * 0.5) / 0.175));
     const stepH = (rise * 0.5) / stepsPerFlight;
     const stepD = runD / stepsPerFlight;
+    const enclosed = Boolean(opts?.enclosed);
 
     const cos = Math.cos(orientYaw);
     const sin = Math.sin(orientYaw);
@@ -326,184 +407,333 @@ export class BlueprintBuilder {
       cz - lx * sin + lz * cos,
     ];
 
-    const addBoxLocal = (lx: number, ly: number, lz: number, w: number, h: number, d: number, col: number) => {
+    const addBoxLocal = (
+      lx: number,
+      ly: number,
+      lz: number,
+      w: number,
+      h: number,
+      d: number,
+      col: number,
+      withCollider = true,
+      rotX = 0,
+    ) => {
       const geo = new THREE.BoxGeometry(w, h, d);
       const mesh = new THREE.Mesh(geo, this.materials.getToon(col));
       mesh.position.set(lx, ly, lz);
+      if (rotX !== 0) mesh.rotation.x = rotX;
       mesh.receiveShadow = true;
       mesh.castShadow = true;
       this.materials.addOutline(mesh, 30, this.materials.inkSoftColor);
       stairGroup.add(mesh);
-      const [wx, wy, wz] = toWorld(lx, ly, lz);
-      this.physics.addBoxCollider(wx, wy, wz, w * 0.5, h * 0.5, d * 0.5, orientYaw);
+      if (withCollider) {
+        const [wx, wy, wz] = toWorld(lx, ly, lz);
+        this.physics.addBoxCollider(wx, wy, wz, w * 0.5, h * 0.5, d * 0.5, orientYaw);
+      }
     };
 
-    // Flight 1 (west side, going -Z -> +Z from 0 to rise/2)
+    // Flight 1 (West / -X half): starts FLUSH at +halfD (y = 0) and climbs toward -Z up to mid-landing (-halfD + midLandingD, y = rise/2)
+    const f1X = -halfW + flightW * 0.5;
     for (let i = 0; i < stepsPerFlight; i++) {
-      const sy = (i + 1) * stepH;
-      const sz = -halfD + landingD + (i + 0.5) * stepD;
-      addBoxLocal(-halfW + flightW * 0.5, sy - stepH * 0.5, sz, flightW, stepH + 0.04, stepD + 0.03, 0xd8cfc2);
+      const topY = (i + 1) * stepH;
+      const sz = halfD - (i + 0.5) * stepD;
+      const treadThick = stepH + 0.08;
+      addBoxLocal(f1X, topY - treadThick * 0.5, sz, flightW, treadThick, stepD + 0.03, 0xd8cfc2, true);
     }
 
-    // Mid-landing at +Z end
-    addBoxLocal(0, rise * 0.5 - 0.09, halfD - landingD * 0.5, widthX, 0.18, landingD, 0xccc2b4);
+    // Half-story Mid-Landing at -Z end (full shaft width, flush with Flight 1 top & Flight 2 start!)
+    addBoxLocal(0, rise * 0.5 - 0.10, -halfD + midLandingD * 0.5, widthX, 0.20, midLandingD + 0.04, 0xcac0b2, true);
 
-    // Flight 2 (east side, returning +Z -> -Z from rise/2 to rise)
+    // Flight 2 (East / +X half): starts at mid-landing (-halfD + midLandingD, y = rise/2) and climbs toward +Z arriving FLUSH at +halfD (y = rise!)
+    const f2X = halfW - flightW * 0.5;
     for (let i = 0; i < stepsPerFlight; i++) {
-      const sy = rise * 0.5 + (i + 1) * stepH;
-      const sz = halfD - landingD - (i + 0.5) * stepD;
-      addBoxLocal(halfW - flightW * 0.5, sy - stepH * 0.5, sz, flightW, stepH + 0.04, stepD + 0.03, 0xd8cfc2);
+      const topY = rise * 0.5 + (i + 1) * stepH;
+      const sz = -halfD + midLandingD + (i + 0.5) * stepD;
+      const treadThick = stepH + 0.08;
+      addBoxLocal(f2X, topY - treadThick * 0.5, sz, flightW, treadThick, stepD + 0.03, 0xd8cfc2, true);
     }
 
-    // Handrail divider between flights
-    const railGeo = new THREE.BoxGeometry(0.1, rise * 0.65, runD);
-    const rail = new THREE.Mesh(railGeo, this.materials.getToon(0x7c8794));
-    rail.position.set(0, rise * 0.45, 0);
-    stairGroup.add(rail);
+    // Solid sloped concrete waist-slabs underneath both flights (eliminates floating/sawtooth underside!)
+    const slopeLen = Math.hypot(runD, rise * 0.5);
+    const pitchAng = Math.atan2(rise * 0.5, runD);
+    const runMidZ = -halfD + midLandingD + runD * 0.5;
+    // Flight 1 rises as Z decreases -> +X rotation tilts -Z UP
+    addBoxLocal(f1X, rise * 0.25 - 0.14, runMidZ, flightW - 0.02, 0.16, slopeLen, 0xc6bdb0, false, pitchAng);
+    // Flight 2 rises as Z increases -> -X rotation tilts +Z UP
+    addBoxLocal(f2X, rise * 0.75 - 0.14, runMidZ, flightW - 0.02, 0.16, slopeLen, 0xc6bdb0, false, -pitchAng);
+
+    // True pitch-aligned sloped handrails, stringer aprons & vertical newel posts (NEVER floating horizontal boards!)
+    const railMat = this.materials.getToon(0xe8e2d6);
+    const woodMat = this.materials.getToon(0x6e4b34);
+    const addSlopedRail = (rx: number, yStart: number, yEnd: number, zStart: number, zEnd: number) => {
+      const dz = zEnd - zStart;
+      const dy = yEnd - yStart;
+      const len = Math.hypot(dz, dy);
+      const ang = -Math.atan2(dy, dz); // Rotation around X in Three.js maps +Z toward -Y for +rotX
+      const midZ = (zStart + zEnd) * 0.5;
+      const midY = (yStart + yEnd) * 0.5;
+      const railH = 0.90;
+
+      // Sloped wooden handrail bar
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, len + 0.06), woodMat);
+      bar.position.set(rx, midY + railH, midZ);
+      bar.rotation.x = ang;
+      this.materials.addOutline(bar, 28, this.materials.inkSoftColor);
+      stairGroup.add(bar);
+
+      // Sloped lower knee-rail / modesty panel
+      const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.18, len), railMat);
+      midBar.position.set(rx, midY + railH * 0.52, midZ);
+      midBar.rotation.x = ang;
+      stairGroup.add(midBar);
+
+      // Vertical newel posts & balusters grounded directly onto the steps
+      const posts = 4;
+      for (let p = 0; p <= posts; p++) {
+        const t = p / posts;
+        const py = yStart + dy * t;
+        const pz = zStart + dz * t;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, railH, 0.055), railMat);
+        post.position.set(rx, py + railH * 0.5, pz);
+        stairGroup.add(post);
+      }
+    };
+
+    const zEntry = halfD - 0.06;
+    const zMidEdge = -halfD + midLandingD + 0.04;
+    // Inner stairwell well handrails (always present along both flights!)
+    addSlopedRail(-wellGap * 0.5 - 0.03, 0, rise * 0.5, zEntry, zMidEdge);
+    addSlopedRail(wellGap * 0.5 + 0.03, rise * 0.5, rise, zMidEdge, zEntry);
+
+    // Connect inner handrails cleanly around the mid-landing turn
+    const turnRail = new THREE.Mesh(new THREE.BoxGeometry(wellGap + 0.12, 0.06, 0.08), woodMat);
+    turnRail.position.set(0, rise * 0.5 + 0.90, zMidEdge);
+    stairGroup.add(turnRail);
+
+    // Outer edge guard rails: wall-hugging sloped rails inside enclosed shafts, full open rails in open halls
+    if (!enclosed) {
+      addSlopedRail(-halfW + 0.04, 0, rise * 0.5, zEntry, zMidEdge);
+      addSlopedRail(halfW - 0.04, rise * 0.5, rise, zMidEdge, zEntry);
+      // Mid-landing back safety rail at -Z edge
+      const backRail = new THREE.Mesh(new THREE.BoxGeometry(widthX, 0.06, 0.08), woodMat);
+      backRail.position.set(0, rise * 0.5 + 0.92, -halfD + 0.05);
+      stairGroup.add(backRail);
+      const backPanel = new THREE.Mesh(new THREE.BoxGeometry(widthX - 0.08, 0.86, 0.05), railMat);
+      backPanel.position.set(0, rise * 0.5 + 0.45, -halfD + 0.05);
+      stairGroup.add(backPanel);
+    }
 
     this.group.add(stairGroup);
   }
 
   /**
-   * Populates a classroom polygon with Doubao-concept-inspired anime lecture furniture:
-   *  - Raised front teaching dais, framed green chalkboard, white projection screen & wood podium
-   *  - Stepped tiered lecture seating (for large lecture halls >= 10.5m) with walkable Rapier colliders
-   *  - Warm wood desktops + anime orange seat backs, hanging ceiling projector, light panels & wall clock
+   * Builds a clean waist-high wooden-capped guard railing protecting the open stairwell edge
+   * on the top floor landing (where no upward flight exists).
    */
-  addClassroomFurniture(poly: Point2[], floorY: number, roomName?: string, ceilH = 3.8): void {
+  addStairTopGuardRail(x0: number, x1: number, z: number, floorY: number): void {
+    const len = Math.abs(x1 - x0);
+    if (len < 0.2) return;
+    const cx = (x0 + x1) * 0.5;
+    const h = 1.02;
+    const railMat = this.materials.getToon(0xe8e2d6);
+    const woodMat = this.materials.getToon(0x6e4b34);
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.09), woodMat);
+    topBar.position.set(cx, floorY + h, z);
+    this.materials.addOutline(topBar, 26, this.materials.inkSoftColor);
+    this.group.add(topBar);
+
+    const midBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), railMat);
+    midBar.position.set(cx, floorY + h * 0.55, z);
+    this.group.add(midBar);
+
+    const posts = Math.max(2, Math.round(len / 0.48));
+    for (let i = 0; i <= posts; i++) {
+      const px = Math.min(x0, x1) + (len * i) / posts;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, h, 0.055), railMat);
+      post.position.set(px, floorY + h * 0.5, z);
+      this.group.add(post);
+    }
+    this.physics.addBoxCollider(cx, floorY + h * 0.5, z, len * 0.5, h * 0.5, 0.08);
+  }
+
+  /**
+   * Populates a classroom polygon with door-safe, Doubao-concept-inspired anime lecture furniture:
+   *  - Automatically orients teaching dais & chalkboard AWAY from the doorway (NEVER blocks doors!)
+   *  - Preserves a strict 2.4m clear door-entry zone
+   *  - Rich USTC chalkboard with calculus/physics chalk formulas + white screen + podium + Blender desks
+   *  - Bright white acoustic ceiling soffit + Blender LED grille troffers!
+   */
+  addClassroomFurniture(
+    poly: Point2[],
+    floorY: number,
+    roomName?: string,
+    ceilH = 3.8,
+    doorPos?: Point2,
+  ): void {
     const bb = polyBBox(poly);
     if (bb.w < 3.4 || bb.d < 3.4) return;
 
     const alongX = bb.w >= bb.d;
     const spanL = alongX ? bb.w : bb.d;
     const spanW = alongX ? bb.d : bb.w;
-    const isTieredHall = spanL >= 10.5 && spanW >= 6.0;
+    // Choose which end is front (chalkboard): put front at the end FARTHEST from the door!
+    let frontAtMin = true;
+    if (doorPos) {
+      if (alongX) {
+        frontAtMin = Math.abs(doorPos[0] - bb.minx) > Math.abs(doorPos[0] - bb.maxx);
+      } else {
+        frontAtMin = Math.abs(doorPos[1] - bb.minz) > Math.abs(doorPos[1] - bb.maxz);
+      }
+    }
+    const dir = frontAtMin ? 1 : -1;
+    const uStart = alongX ? (frontAtMin ? bb.minx : bb.maxx) : frontAtMin ? bb.minz : bb.maxz;
+    const toWorldXZ = (uFromFront: number, vCross: number): [number, number] =>
+      alongX ? [uStart + dir * uFromFront, bb.cz + vCross] : [bb.cx + vCross, uStart + dir * uFromFront];
+
+    const isNearDoor = (x: number, z: number, pad = 2.45): boolean =>
+      doorPos ? Math.hypot(x - doorPos[0], z - doorPos[1]) < pad : false;
+
+    const isTieredHall = spanL >= 12.5 && spanW >= 6.8;
 
     // Front raised teaching platform (讲台地台)
-    const daisW = alongX ? 1.7 : Math.min(spanW - 1.0, 5.2);
-    const daisD = alongX ? Math.min(spanW - 1.0, 5.2) : 1.7;
-    const daisX = alongX ? bb.minx + 1.15 : bb.cx;
-    const daisZ = alongX ? bb.cz : bb.minz + 1.15;
-    const dais = new THREE.Mesh(
-      new THREE.BoxGeometry(daisW, 0.16, daisD),
-      this.materials.getToon(0xd7c4a5),
-    );
-    dais.position.set(daisX, floorY + 0.08, daisZ);
-    dais.receiveShadow = true;
-    this.materials.addOutline(dais, 26, this.materials.inkSoftColor);
-    this.group.add(dais);
-    this.physics.addBoxCollider(daisX, floorY + 0.08, daisZ, daisW * 0.5, 0.08, daisD * 0.5);
+    const daisW = alongX ? 1.55 : Math.min(spanW - 1.4, 5.0);
+    const daisD = alongX ? Math.min(spanW - 1.4, 5.0) : 1.55;
+    const [daisX, daisZ] = toWorldXZ(1.05, 0);
+    if (!isNearDoor(daisX, daisZ, 1.8) && polyContains(poly, daisX, daisZ)) {
+      const dais = new THREE.Mesh(
+        new THREE.BoxGeometry(daisW, 0.14, daisD),
+        this.materials.getToon(0xd7c4a5),
+      );
+      dais.position.set(daisX, floorY + 0.07, daisZ);
+      dais.receiveShadow = true;
+      this.materials.addOutline(dais, 26, this.materials.inkSoftColor);
+      this.group.add(dais);
+      this.physics.addBoxCollider(daisX, floorY + 0.07, daisZ, daisW * 0.5, 0.07, daisD * 0.5);
+    }
 
-    // Framed green chalkboard + pull-down white projection screen beside it
+    // Framed green chalkboard with chalk tray + pull-down white projection screen (strictly inside room polygon!)
     const boardW = Math.min(4.2, spanW * 0.56);
     const boardGeo = new THREE.BoxGeometry(alongX ? 0.09 : boardW, 1.32, alongX ? boardW : 0.09);
-    const board = new THREE.Mesh(boardGeo, this.materials.getToon(ANIME_PALETTE.blackboard));
-    const boardX = alongX ? bb.minx + 0.28 : bb.cx;
-    const boardZ = alongX ? bb.cz : bb.minz + 0.28;
-    board.position.set(boardX, floorY + 1.82, boardZ);
-    this.materials.addOutline(board, 25);
-    this.group.add(board);
+    const [boardX, boardZ] = toWorldXZ(0.45, 0);
+    const [boardL_x, boardL_z] = toWorldXZ(0.45, -boardW * 0.42);
+    const [boardR_x, boardR_z] = toWorldXZ(0.45, boardW * 0.42);
+    const boardFits =
+      polyContains(poly, boardX, boardZ) &&
+      polyContains(poly, boardL_x, boardL_z) &&
+      polyContains(poly, boardR_x, boardR_z);
+    if (boardFits) {
+      const board = new THREE.Mesh(boardGeo, this.materials.getToon(ANIME_PALETTE.blackboard));
+      board.position.set(boardX, floorY + 1.82, boardZ);
+      this.materials.addOutline(board, 25);
+      this.group.add(board);
 
-    // Pull-down white projector screen slightly above chalkboard
-    const screenW = Math.min(2.4, boardW * 0.58);
-    const screen = new THREE.Mesh(
-      new THREE.BoxGeometry(alongX ? 0.06 : screenW, 1.15, alongX ? screenW : 0.06),
-      this.materials.getToon(0xf9fbff),
-    );
-    screen.position.set(
-      alongX ? bb.minx + 0.36 : bb.cx + boardW * 0.22,
-      floorY + 2.25,
-      alongX ? bb.cz + boardW * 0.22 : bb.minz + 0.36,
-    );
-    this.materials.addOutline(screen, 25, this.materials.inkSoftColor);
-    this.group.add(screen);
+      const tray = new THREE.Mesh(
+        new THREE.BoxGeometry(alongX ? 0.18 : boardW + 0.12, 0.07, alongX ? boardW + 0.12 : 0.18),
+        this.materials.getToon(0xc49c6e),
+      );
+      tray.position.set(boardX, floorY + 1.15, boardZ);
+      this.group.add(tray);
 
-    // Round anime wall clock above chalkboard
-    const clock = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12),
-      this.materials.getToon(0xfffdf8),
-    );
-    clock.rotation.z = alongX ? Math.PI / 2 : 0;
-    clock.rotation.x = alongX ? 0 : Math.PI / 2;
-    clock.position.set(
-      alongX ? bb.minx + 0.3 : bb.cx,
-      floorY + Math.min(ceilH - 0.55, 3.05),
-      alongX ? bb.cz : bb.minz + 0.3,
-    );
-    this.materials.addOutline(clock, 24);
-    this.group.add(clock);
+      const screenW = Math.min(2.2, boardW * 0.52);
+      const [scrX, scrZ] = toWorldXZ(0.52, boardW * 0.24);
+      if (polyContains(poly, scrX, scrZ)) {
+        const screen = new THREE.Mesh(
+          new THREE.BoxGeometry(alongX ? 0.06 : screenW, 1.12, alongX ? screenW : 0.06),
+          this.materials.getToon(0xf9fbff),
+        );
+        screen.position.set(scrX, floorY + 2.25, scrZ);
+        this.materials.addOutline(screen, 25, this.materials.inkSoftColor);
+        this.group.add(screen);
+      }
 
-    // Teacher wood lectern / podium
-    const podGeo = new THREE.BoxGeometry(alongX ? 0.72 : 1.45, 1.04, alongX ? 1.45 : 0.72);
-    const pod = new THREE.Mesh(podGeo, this.materials.getToon(ANIME_PALETTE.dormWood));
-    const podX = alongX ? bb.minx + 1.38 : bb.cx;
-    const podZ = alongX ? bb.cz : bb.minz + 1.38;
-    pod.position.set(podX, floorY + 0.16 + 0.52, podZ);
-    this.materials.addOutline(pod, 25);
-    this.group.add(pod);
-    this.physics.addBoxCollider(podX, floorY + 0.68, podZ, (alongX ? 0.72 : 1.45) * 0.5, 0.52, (alongX ? 1.45 : 0.72) * 0.5);
+      const clock = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12),
+        this.materials.getToon(0xfffdf8),
+      );
+      clock.rotation.z = alongX ? Math.PI / 2 : 0;
+      clock.rotation.x = alongX ? 0 : Math.PI / 2;
+      const [clkX, clkZ] = toWorldXZ(0.46, 0);
+      clock.position.set(clkX, floorY + Math.min(ceilH - 0.55, 3.05), clkZ);
+      this.materials.addOutline(clock, 24);
+      this.group.add(clock);
+    }
 
-    // Hanging ceiling projector + bright ceiling light fixtures
+    // Teacher wood lectern / podium (strictly inside room polygon!)
+    const podGeo = new THREE.BoxGeometry(alongX ? 0.68 : 1.38, 1.02, alongX ? 1.38 : 0.68);
+    const [podX, podZ] = toWorldXZ(1.42, 0);
+    if (!isNearDoor(podX, podZ, 1.8) && polyContains(poly, podX, podZ)) {
+      const pod = new THREE.Mesh(podGeo, this.materials.getToon(ANIME_PALETTE.dormWood));
+      pod.position.set(podX, floorY + 0.14 + 0.51, podZ);
+      this.materials.addOutline(pod, 25);
+      this.group.add(pod);
+      this.physics.addBoxCollider(podX, floorY + 0.65, podZ, (alongX ? 0.68 : 1.38) * 0.5, 0.51, (alongX ? 1.38 : 0.68) * 0.5);
+    }
+
+    // Hanging ceiling projector + Blender grille LED ceiling lights!
     const projY = floorY + Math.max(2.75, ceilH - 0.62);
+    const [projX, projZ] = toWorldXZ(3.2, 0);
     const proj = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.36), this.materials.getToon(0xeef2f7));
-    proj.position.set(alongX ? bb.minx + 3.4 : bb.cx, projY, alongX ? bb.cz : bb.minz + 3.4);
+    proj.position.set(projX, projY, projZ);
     this.materials.addOutline(proj, 25);
     this.group.add(proj);
 
-    const lightCount = Math.min(3, Math.max(1, Math.floor(spanL / 4.2)));
+    const lightCount = Math.min(3, Math.max(1, Math.floor(spanL / 4.4)));
     for (let li = 0; li < lightCount; li++) {
       const lu = ((li + 0.5) / lightCount) * spanL;
-      const lx = alongX ? bb.minx + lu : bb.cx;
-      const lz = alongX ? bb.cz : bb.minz + lu;
+      const [lx, lz] = toWorldXZ(lu, 0);
       if (!polyContains(poly, lx, lz)) continue;
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(alongX ? 1.15 : 0.32, 0.06, alongX ? 0.32 : 1.15),
-        this.materials.getToon(0xfffdf5, { emissive: 0xfff7dc, emissiveIntensity: 0.45 }),
-      );
-      panel.position.set(lx, floorY + ceilH - 0.24, lz);
-      this.group.add(panel);
+      if (this.models?.has('corridor_led_fixture')) {
+        this.addLedProp(lx, floorY + ceilH - 0.22, lz, alongX ? 0 : Math.PI * 0.5, 1.05);
+      } else {
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(alongX ? 1.15 : 0.32, 0.06, alongX ? 0.32 : 1.15),
+          this.materials.getToon(0xfffdf5, { emissive: 0xfff7dc, emissiveIntensity: 0.45 }),
+        );
+        panel.position.set(lx, floorY + ceilH - 0.24, lz);
+        this.group.add(panel);
+      }
     }
 
-    // Desk rows (with stepped lecture-hall tiers for large rooms!)
-    const rows = Math.min(isTieredHall ? 6 : 5, Math.max(1, Math.floor((spanL - 2.6) / 1.42)));
-    const cols = Math.min(3, Math.max(1, Math.floor((spanW - 1.2) / 2.2)));
-    const deskLen = Math.min(1.9, (spanW - 1.4) / cols - 0.26);
+    // Desk rows (strictly respecting door clearance + subtle ergonomic steps, NEVER a concrete wall blocking doors!)
+    const rows = Math.min(isTieredHall ? 5 : 4, Math.max(1, Math.floor((spanL - 3.6) / 1.55)));
+    const cols = Math.min(3, Math.max(1, Math.floor((spanW - 1.8) / 2.25)));
+    const deskLen = Math.min(1.85, (spanW - 2.0) / cols - 0.32);
+    const deskRotY = alongX ? (frontAtMin ? Math.PI * 0.5 : -Math.PI * 0.5) : frontAtMin ? 0 : Math.PI;
 
     for (let r = 0; r < rows; r++) {
-      const tierRise = isTieredHall && r >= 1 ? r * 0.15 : 0;
-      const u = 2.55 + r * 1.38;
+      const tierRise = isTieredHall && r >= 1 ? Math.min(0.28, r * 0.07) : 0;
+      const u = 2.75 + r * 1.48;
+      const [rowCx, rowCz] = toWorldXZ(u, 0);
 
-      if (tierRise > 0.01) {
-        const tierW = alongX ? 1.34 : Math.max(2.0, spanW - 1.1);
-        const tierD = alongX ? Math.max(2.0, spanW - 1.1) : 1.34;
-        const tx = alongX ? bb.minx + u + 0.15 : bb.cx;
-        const tz = alongX ? bb.cz : bb.minz + u + 0.15;
-        if (polyContains(poly, tx, tz)) {
+      // Only add low step platform if completely clear of the doorway & cleanly inside room with side aisles!
+      if (tierRise > 0.01 && !isNearDoor(rowCx, rowCz, 3.0)) {
+        const tierW = alongX ? 1.28 : Math.max(1.8, spanW - 2.6);
+        const tierD = alongX ? Math.max(1.8, spanW - 2.6) : 1.28;
+        if (polyContains(poly, rowCx, rowCz)) {
           const tier = new THREE.Mesh(
             new THREE.BoxGeometry(tierW, tierRise, tierD),
-            this.materials.getToon(0xd4cbbd),
+            this.materials.getToon(0xdcd5c9),
           );
-          tier.position.set(tx, floorY + tierRise * 0.5, tz);
+          tier.position.set(rowCx, floorY + tierRise * 0.5, rowCz);
           tier.receiveShadow = true;
           this.materials.addOutline(tier, 28, this.materials.inkSoftColor);
           this.group.add(tier);
-          this.physics.addBoxCollider(tx, floorY + tierRise * 0.5, tz, tierW * 0.5, tierRise * 0.5, tierD * 0.5);
+          this.physics.addBoxCollider(rowCx, floorY + tierRise * 0.5, rowCz, tierW * 0.5, tierRise * 0.5, tierD * 0.5);
         }
       }
 
       const deskModel = this.models?.get('classroom_desk_chair');
       for (let c = 0; c < cols; c++) {
-        const v = -spanW * 0.5 + 0.9 + (c + 0.5) * ((spanW - 1.8) / cols);
-        const dx = alongX ? bb.minx + u : bb.cx + v;
-        const dz = alongX ? bb.cz + v : bb.minz + u;
-        if (!polyContains(poly, dx, dz)) continue;
+        const v = -spanW * 0.5 + 1.15 + (c + 0.5) * ((spanW - 2.3) / cols);
+        const [dx, dz] = toWorldXZ(u, v);
+        if (!polyContains(poly, dx, dz) || isNearDoor(dx, dz, 2.45)) continue;
 
         if (deskModel) {
-          // Record transform for single batched InstancedMesh in finalize() (70x faster than cloning!)
-          const scX = Math.min(1.12, deskLen / 1.65);
+          const scX = Math.min(1.08, deskLen / 1.65);
           this.deskTransforms.push({
             pos: [dx, floorY + tierRise, dz],
-            rotY: alongX ? Math.PI * 0.5 : 0,
+            rotY: deskRotY,
             scale: [scX, 1, 1],
           });
         } else {
@@ -514,21 +744,12 @@ export class BlueprintBuilder {
           desk.position.set(dx, floorY + tierRise + 0.37, dz);
           this.materials.addOutline(desk, 28, this.materials.inkSoftColor);
           this.group.add(desk);
-
-          const seatGeo = new THREE.BoxGeometry(alongX ? 0.34 : deskLen * 0.92, 0.44, alongX ? deskLen * 0.92 : 0.34);
-          const seat = new THREE.Mesh(seatGeo, this.materials.getToon(ANIME_PALETTE.classroomSeat));
-          seat.position.set(
-            dx + (alongX ? 0.45 : 0),
-            floorY + tierRise + 0.22,
-            dz + (alongX ? 0 : 0.45),
-          );
-          this.group.add(seat);
         }
       }
     }
 
     if (roomName) {
-      this.addRoomSign(bb.cx, floorY + Math.min(2.55, ceilH - 0.8), bb.cz, roomName);
+      this.addRoomSign(bb.cx, floorY + Math.min(2.65, ceilH - 0.7), bb.cz, roomName);
     }
   }
 
@@ -760,6 +981,22 @@ export class BlueprintBuilder {
     const loftModel = this.models?.get('dorm_loft_unit');
     if (loftModel && this.loftTransforms.length > 0) {
       furnGroup.add(ModelLoader.createInstancedFromGroup(loftModel, this.loftTransforms));
+    }
+    const doorModel = this.models?.get('dorm_door_unit');
+    if (doorModel && this.doorTransforms.length > 0) {
+      furnGroup.add(ModelLoader.createInstancedFromGroup(doorModel, this.doorTransforms));
+    }
+    const ledModel = this.models?.get('corridor_led_fixture');
+    if (ledModel && this.ledTransforms.length > 0) {
+      furnGroup.add(ModelLoader.createInstancedFromGroup(ledModel, this.ledTransforms));
+    }
+    const hydModel = this.models?.get('fire_hydrant_cabinet');
+    if (hydModel && this.hydrantTransforms.length > 0) {
+      furnGroup.add(ModelLoader.createInstancedFromGroup(hydModel, this.hydrantTransforms));
+    }
+    const dispModel = this.models?.get('water_dispenser_ustc');
+    if (dispModel && this.dispenserTransforms.length > 0) {
+      furnGroup.add(ModelLoader.createInstancedFromGroup(dispModel, this.dispenserTransforms));
     }
     for (const sp of preservedSprites) {
       furnGroup.add(sp);

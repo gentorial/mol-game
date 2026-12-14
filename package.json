@@ -19,7 +19,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "extract:legacy": "node scripts/extract-legacy.mjs",
-    "build:models": "\"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_props_kit.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_west_core_heroes.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_west_mid_batch2.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_east_heroes.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_entities_kit.py"
+    "build:gis": "node scripts/build_real_gis_campus.mjs",
+    "build:models": "\"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_props_kit.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_west_core_heroes.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_west_mid_batch2.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_east_heroes.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_entities_kit.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_interiors_kit.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_real_landmarks_east_mid.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_real_landmarks_west_dorms.py && \"D:/Software/Blender/blender.exe\" --background --python assets_blender/build_membrane_orb.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",
