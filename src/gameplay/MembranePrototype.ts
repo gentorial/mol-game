@@ -52,6 +52,8 @@ export interface MembraneActor {
   lastStuckPos: THREE.Vector3;
   provokedTimer: number;
   nameplate: THREE.Sprite | null;
+  squadId?: string;
+  squadControlled?: boolean;
 }
 
 export interface WorshipHitEvent {
@@ -115,6 +117,23 @@ export class MembranePrototype {
       for (const bm of a.bodyMats) bm.dispose();
     }
     this.actors.length = 0;
+  }
+
+  removeActorsBySquad(squadId: string): void {
+    for (let i = this.actors.length - 1; i >= 0; i--) {
+      const a = this.actors[i];
+      if (a.squadId === squadId) {
+        this.group.remove(a.group);
+        a.edgeMat.dispose();
+        a.ringMat?.dispose();
+        for (const bm of a.bodyMats) bm.dispose();
+        this.actors.splice(i, 1);
+      }
+    }
+  }
+
+  emitWorshipHit(actor: MembraneActor, knockDir: THREE.Vector3): void {
+    this.onPlayerWorshipped?.({ membrane: actor, knockDir });
   }
 
   spawnCampusDemoMembranes(
@@ -273,6 +292,29 @@ export class MembranePrototype {
     });
   }
 
+  spawnActor(opts: {
+    id: string;
+    name: string;
+    deptId: string;
+    gpa: number;
+    x: number;
+    y: number;
+    z: number;
+    color: number;
+    scale: number;
+    hp: number;
+    isBoss: boolean;
+    isFloatingBoss: boolean;
+    bossKind?: 'shaoyuan' | 'dept' | 'track';
+    speedMult?: number;
+    jumpMult?: number;
+    defeated: boolean;
+    squadId?: string;
+    squadControlled?: boolean;
+  }): MembraneActor {
+    return this.createMembrane(opts);
+  }
+
   private createMembrane(opts: {
     id: string;
     name: string;
@@ -290,7 +332,9 @@ export class MembranePrototype {
     speedMult?: number;
     jumpMult?: number;
     defeated: boolean;
-  }): void {
+    squadId?: string;
+    squadControlled?: boolean;
+  }): MembraneActor {
     const root = new THREE.Group();
     const pivot = new THREE.Group();
     root.add(pivot);
@@ -436,6 +480,8 @@ export class MembranePrototype {
       lastStuckPos: new THREE.Vector3(opts.x, opts.y, opts.z),
       provokedTimer: 0,
       nameplate: badge,
+      squadId: opts.squadId,
+      squadControlled: opts.squadControlled,
     };
 
     if (!actor.isFloatingBoss) {
@@ -448,13 +494,14 @@ export class MembranePrototype {
       actor.group.position.copy(actor.pos);
     }
     this.actors.push(actor);
+    return actor;
   }
 
   /**
    * Samples the max terrain elevation across the orb's circular footprint so
    * NO part of the membrane ever clips underneath sloped terrain!
    */
-  private groundHeightForActor(x: number, z: number, scale: number): number {
+  groundHeightForActor(x: number, z: number, scale: number): number {
     const r = Math.min(1.6, 0.68 * scale);
     return Math.max(
       this.terrain.heightAt(x, z),
@@ -470,7 +517,7 @@ export class MembranePrototype {
    * `halfExtentY = hypot(0.70*sy*cos(rx), 0.72*sz*sin(rx)) + clearance` so the orb
    * ALWAYS rests 100% ABOVE the ground in EVERY pose (including defeated kowtow!).
    */
-  private setOrbPose(
+  setOrbPose(
     actor: MembraneActor,
     rx: number,
     rz: number,
@@ -603,7 +650,7 @@ export class MembranePrototype {
    *  - 0.56..0.88 (Frames 9-15): full plump squashed kowtow bow strictly ABOVE ground!
    *  - 0.88..1.00 (Frame 16): smooth spring right back upright!
    */
-  private applyWorshipCyclePose(actor: MembraneActor, cycle01: number): void {
+  applyWorshipCyclePose(actor: MembraneActor, cycle01: number): void {
     const t = ((cycle01 % 1) + 1) % 1;
     if (t < 0.44) {
       // Frames 1-6: synchronized double-hand cheer wave (2 gentle pulses across frames 1-6!)
@@ -825,6 +872,11 @@ export class MembranePrototype {
         continue;
       }
 
+      // Tactical 5-membrane squad members delegate locomotion & choreography to MembraneSquadSystem
+      if (m.squadControlled) {
+        continue;
+      }
+
       // Floating 少院 4.3 Boss hovering above Teach 2 — faces gently toward player & loops iconic bow-rise cycle (NO spinning!)
       if (m.isFloatingBoss) {
         m.pos.y = m.home.y + Math.sin(elapsed * 1.1 + m.phase) * 2.0 + Math.max(0, m.heatLevel) * 4;
@@ -1000,7 +1052,7 @@ export class MembranePrototype {
     }
   }
 
-  private isInsideBuilding(x: number, z: number): boolean {
+  isInsideBuilding(x: number, z: number): boolean {
     for (const b of this.buildings) {
       if (x >= b.bbox.minx - 0.8 && x <= b.bbox.maxx + 0.8 && z >= b.bbox.minz - 0.8 && z <= b.bbox.maxz + 0.8) {
         return true;

@@ -117,7 +117,7 @@ export function SettingsModal({
           <span><b>WASD / Shift / Space</b> 移动冲刺跳跃</span>
           <span><b>1-8 / 左键 / G</b> 切换并施放课本技能</span>
           <span><b>R / 右键</b> 3.7 进阶技能 / 冷热切换</span>
-          <span><b>E / Q / B</b> 互动签到 · 膜拜 · 单车电驴</span>
+          <span><b>E / Q / B / T</b> 互动签到 · 膜拜 · 骑车 · 五膜电驴突击</span>
           <span><b>M / Tab / Esc</b> 全图快传 · 成绩单 · 菜单</span>
         </div>
 

@@ -5,7 +5,7 @@ import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { ModelLoader } from '@/render/ModelLoader';
-import { K_SCALE, polyBBox, polyClosestOnBoundary, transformPolygon } from '@/world/CoordinateSystem';
+import { K_SCALE, polyBBox, polyClosestOnBoundary, polyContains, transformPolygon } from '@/world/CoordinateSystem';
 import { createPitchedRoofGeometry, createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 /**
@@ -83,6 +83,7 @@ export function buildSignatureLandmarks(
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
   osmRoads?: OsmRoadsData,
+  waterPolys: Array<{ id: string; name: string; polygon: Point2[] }> = [],
 ): BuiltSignatureLandmarks {
   const root = new THREE.Group();
   root.name = 'ustc-signature-landmarks';
@@ -102,10 +103,10 @@ export function buildSignatureLandmarks(
     teleports.push(buildWestStudentCenter(root, westAct, terrain, materials, physics, models));
   }
 
-  // 3. 西区严济慈广场（教三前高模严济慈铜像 + 花岗岩水池与太湖石 + 高模自行车/电动车/长椅/路灯！）
+  // 3. 西区严济慈广场（教三南侧干爽广场严济慈铜像 + 高模自行车/电动车/长椅/路灯，严格避让真实 OSM 水池与道路！）
   const t3a = findB('teach3a');
   if (t3a) {
-    buildYanjiciPlaza(root, t3a, terrain, materials, physics, models, osmRoads);
+    buildYanjiciPlaza(root, t3a, terrain, materials, physics, models, osmRoads, waterPolys);
   }
 
   // 4. 西区第二批实景高模：国家同步辐射实验室（环大厅+烟囱）+ 生命科学楼 + 西区食堂群 + 电一/力一楼实景细化
@@ -538,10 +539,11 @@ function buildGuoMoruoPlaza(
   const poolY = terrain.heightAt(bb.cx, poolZ);
   addOutlinedBox(g, bb.cx, poolY - 0.6, poolZ, poolW + 0.9, 1.9, poolLen + 0.9, 0xd8d2c6, materials);
   const water = new THREE.Mesh(
-    new THREE.BoxGeometry(poolW, 0.26, poolLen),
-    materials.getToon(0x63b2d9, { transparent: true, opacity: 0.85 }),
+    new THREE.PlaneGeometry(poolW, poolLen),
+    materials.waterMat,
   );
-  water.position.set(bb.cx, poolY + 0.28, poolZ);
+  water.rotation.x = -Math.PI * 0.5;
+  water.position.set(bb.cx, poolY + 0.36, poolZ);
   g.add(water);
   for (let i = -2; i <= 2; i++) {
     addOutlinedBox(g, bb.cx, poolY + 0.34, poolZ + i * 5.2, 1.8, 0.14, 1.4, 0xeae5db, materials, physics);
@@ -1859,6 +1861,7 @@ function buildYanjiciPlaza(
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
   osmRoads?: OsmRoadsData,
+  waterPolys: Array<{ id: string; name: string; polygon: Point2[] }> = [],
 ): void {
   const g = new THREE.Group();
   g.name = 'yanjici-plaza-showcase';
@@ -1867,6 +1870,15 @@ function buildYanjiciPlaza(
     if (!osmRoads?.roads?.length) return false;
     for (const r of osmRoads.roads) {
       if (r.isTunnel || r.isBridge) continue;
+      // Closed-loop pedestrian plaza outlines are open plaza areas, not vehicle roads
+      const isClosedPed =
+        r.highway === 'pedestrian' &&
+        r.points.length >= 4 &&
+        Math.hypot(
+          r.points[0][0] - r.points[r.points.length - 1][0],
+          r.points[0][1] - r.points[r.points.length - 1][1],
+        ) < 1.2;
+      if (isClosedPed) continue;
       const hw = r.widthM * 0.5 + pad;
       for (let i = 0; i < r.points.length - 1; i++) {
         const a = r.points[i];
@@ -1882,50 +1894,42 @@ function buildYanjiciPlaza(
     }
     return false;
   };
-  // Keep the open asphalt approach directly SE of the 3A/3B breezeway clear (matching real photo!),
-  // framing Yan Jici statue, reflecting pond & parked bikes cleanly along the south lawn of 3A's east wing!
-  const px = t3a.center.x + 22;
-  const pz = t3a.bbox.maxz + 24;
-  const gy = terrain.heightAt(px, pz);
 
-  // 7a. Granite-rimmed reflecting pond + sculptural Taihu scholar rock (east lawn of plaza)
-  addOutlinedBox(g, px, gy + 0.2, pz, 11.4, 0.36, 7.6, 0xd8d3c9, materials, physics);
-  const water = new THREE.Mesh(
-    new THREE.BoxGeometry(10.2, 0.28, 6.4),
-    materials.getToon(0x63b2d9, { transparent: true, opacity: 0.86 }),
-  );
-  water.position.set(px, gy + 0.26, pz);
-  g.add(water);
+  const isNearWater = (x: number, z: number, pad = 2.8): boolean => {
+    for (const w of waterPolys) {
+      if (w.polygon.length < 3) continue;
+      if (polyContains(w.polygon, x, z)) return true;
+      if (polyClosestOnBoundary(w.polygon, x, z).d2 < pad * pad) return true;
+    }
+    return false;
+  };
 
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 2), materials.getTexturedToon('granitePlaza', 2, 2, 0xc8c4ba));
-  rock.scale.set(1.2, 1.45, 0.85);
-  rock.position.set(px, gy + 1.45, pz);
-  materials.addOutline(rock, 24);
-  g.add(rock);
-
-  // 7b. Sculpted Blender Bronze Yan Jici Statue (严济慈铜像) on stepped plaza terrace south of 3A main wing
+  // Real OSM courtyard pond water_260255340 sits right SE of Teach 3A — NEVER place a duplicate synthetic pond box over it!
+  // Anchor sculpted bronze Yan Jici Statue cleanly on the dry granite plaza west of the pond (strictly off roads & water!).
   const sx = t3a.center.x + 3;
   const sz = t3a.bbox.maxz + 24;
-  const sgy = terrain.heightAt(sx, sz);
-  addOutlinedBox(g, sx, sgy + 0.16, sz, 6.6, 0.32, 5.4, 0xe2dcd0, materials, physics);
-  const statueModel = models?.get('statue_bronze');
-  if (statueModel) {
-    const st = statueModel.clone(true);
-    st.position.set(sx, sgy + 0.32, sz);
-    st.scale.setScalar(1.02);
-    g.add(st);
-    physics.addBoxCollider(sx, sgy + 1.6, sz, 1.1, 1.3, 1.0);
-    addCanvasPlaque(g, sx, sgy + 1.62, sz + 0.80, 1.75, 0.48, '严济慈先生像', 'transparent', '#f5d484', 0);
+  if (!isNearWater(sx, sz, 3.6) && !isNearRoad(sx, sz, 2.2)) {
+    const sgy = terrain.heightAt(sx, sz);
+    addOutlinedBox(g, sx, sgy + 0.16, sz, 6.6, 0.32, 5.4, 0xe2dcd0, materials, physics);
+    const statueModel = models?.get('statue_bronze');
+    if (statueModel) {
+      const st = statueModel.clone(true);
+      st.position.set(sx, sgy + 0.32, sz);
+      st.scale.setScalar(1.02);
+      g.add(st);
+      physics.addBoxCollider(sx, sgy + 1.6, sz, 1.1, 1.3, 1.0);
+      addCanvasPlaque(g, sx, sgy + 1.62, sz + 0.80, 1.75, 0.48, '严济慈先生像', 'transparent', '#f5d484', 0);
+    }
   }
 
-  // 7c. High-Poly Parked Campus Bicycles, E-Scooters, Slatted Benches & Triple-Globe Lamps (strictly off OSM roads!)
+  // High-Poly Parked Campus Bicycles, E-Scooters, Slatted Benches & Triple-Globe Lamps (strictly off BOTH roads AND water!)
   const bikeModel = models?.get('bike_campus');
   if (bikeModel) {
     const bikeTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
     for (let i = 0; i < 10; i++) {
       const bx = t3a.center.x + 8 + i * 1.15;
       const bz = t3a.bbox.maxz - 5.5 + (i % 2) * 0.15;
-      if (isNearRoad(bx, bz, 2.6)) continue;
+      if (isNearRoad(bx, bz, 2.6) || isNearWater(bx, bz, 2.5)) continue;
       bikeTransforms.push({
         pos: [bx, terrain.heightAt(bx, bz), bz],
         rotY: -Math.PI * 0.5, // Front basket facing neatly South toward plaza!
@@ -1940,7 +1944,7 @@ function buildYanjiciPlaza(
     const ebikeTransforms: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
     const ex0 = t3a.center.x - 16.0;
     const ez0 = t3a.bbox.maxz - 10.0;
-    if (!isNearRoad(ex0, ez0, 2.4)) {
+    if (!isNearRoad(ex0, ez0, 2.4) && !isNearWater(ex0, ez0, 2.5)) {
       ebikeTransforms.push(
         { pos: [ex0, terrain.heightAt(ex0, ez0), ez0], rotY: -Math.PI * 0.5 + 0.18, scale: 1.08 },
         { pos: [ex0 + 1.3, terrain.heightAt(ex0 + 1.3, ez0 - 0.5), ez0 - 0.5], rotY: -Math.PI * 0.5 + 0.1, scale: 1.06 },
@@ -1949,7 +1953,7 @@ function buildYanjiciPlaza(
     for (let i = 0; i < 5; i++) {
       const ex = t3a.center.x + 22 + i * 1.35;
       const ez = t3a.bbox.maxz - 5.0 + (i % 2) * 0.15;
-      if (isNearRoad(ex, ez, 2.6)) continue;
+      if (isNearRoad(ex, ez, 2.6) || isNearWater(ex, ez, 2.5)) continue;
       ebikeTransforms.push({
         pos: [ex, terrain.heightAt(ex, ez), ez],
         rotY: -Math.PI * 0.5,
@@ -1961,15 +1965,12 @@ function buildYanjiciPlaza(
 
   const benchModel = models?.get('bench_campus');
   if (benchModel) {
-    // Bench faces -Z at rotY=0 -> South pond benches use rotY=0 so they face NORTH toward the reflecting pond!
     const benchSpots: Array<[number, number, number]> = (
       [
-        [px - 4.0, pz + 5.2, 0],
-        [px + 4.0, pz + 5.2, 0],
         [sx - 4.8, sz + 2.2, -Math.PI * 0.35],
         [sx + 4.8, sz + 2.2, Math.PI * 0.35],
       ] as Array<[number, number, number]>
-    ).filter(([x, z]) => !isNearRoad(x, z, 2.8));
+    ).filter(([x, z]) => !isNearRoad(x, z, 2.8) && !isNearWater(x, z, 2.8));
     if (benchSpots.length > 0) {
       g.add(
         ModelLoader.createInstancedFromGroup(
@@ -1986,14 +1987,13 @@ function buildYanjiciPlaza(
 
   const lampModel = models?.get('street_lamp_ustc');
   if (lampModel) {
+    // Keep lamps cleanly south of Teach 3's custom asphalt forecourt & strictly outside roads/water!
     const lampSpots: Array<[number, number]> = (
       [
-        [sx - 6, sz - 6],
-        [px + 8, pz - 6],
-        [sx - 6, sz + 8],
-        [px + 8, pz + 8],
+        [sx - 5.5, sz + 8.5],
+        [sx + 6.5, sz + 8.5],
       ] as Array<[number, number]>
-    ).filter(([x, z]) => !isNearRoad(x, z, 2.0));
+    ).filter(([x, z]) => !isNearRoad(x, z, 2.4) && !isNearWater(x, z, 3.2) && z > t3a.bbox.maxz + 28);
     if (lampSpots.length > 0) {
       g.add(
         ModelLoader.createInstancedFromGroup(

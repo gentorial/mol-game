@@ -827,6 +827,29 @@ if (guoWay) {
   }
 }
 
+// 8b. Extract ALL Real OSM Campus Lawns, Gardens, Parks & Woods (157 manicured green zones!)
+const lawns = [];
+for (const w of ways.values()) {
+  const t = w.tags || {};
+  const isWood = t.natural === 'wood' || t.landuse === 'forest';
+  const isGarden = t.leisure === 'garden' || t.leisure === 'park';
+  const isGrass = t.landuse === 'grass' || t.landuse === 'meadow' || t.natural === 'grassland';
+  if (!isWood && !isGarden && !isGrass) continue;
+  const polyXZ = wayToPolyXZ(w);
+  if (polyXZ.length < 3 || Math.abs(polySignedArea(polyXZ)) < 20) continue;
+  const bb = polyBBox(polyXZ);
+  const campus = classifyCampus(bb.cx, bb.cz);
+  if (campus === 'city') continue;
+  lawns.push({
+    id: `lawn_${w.id}`,
+    name: t.name || (isWood ? '校园林地' : isGarden ? '校园花园' : '校园草坪'),
+    type: isWood ? 'wood' : isGarden ? 'garden' : 'grass',
+    campus,
+    polygon: polyXZ.map(toPx),
+    center: toPx(polyCentroid(polyXZ)),
+  });
+}
+
 // 9. Extract Exact Real GPS Landmarks Metadata (Gates, Cafe1958, AI Hill, Yexi Island, Viaduct, Underpass!)
 const cafeWay = ways.get(268207470);
 const cafeCenter = cafeWay ? polyCentroid(wayToPolyXZ(cafeWay)) : [569.5, -163.5];
@@ -895,7 +918,7 @@ const campusMap = {
   water,
   fields,
   roads,
-  lawns: [],
+  lawns,
   plaza,
   labels: [],
 };

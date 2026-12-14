@@ -88,9 +88,9 @@ export class ModelLoader {
             doubleSide: src.side === THREE.DoubleSide || isGlass,
             steps: 4,
             transparent: isGlass,
-            opacity: isGlass ? Math.min(0.72, src.opacity < 0.99 ? src.opacity : 0.52) : 1.0,
-            emissive: hasEmissive ? src.emissive.getHex() : 0,
-            emissiveIntensity: hasEmissive ? Math.min(0.85, src.emissiveIntensity) : 0,
+            opacity: isGlass ? Math.min(0.74, src.opacity < 0.99 ? src.opacity : 0.56) : 1.0,
+            emissive: hasEmissive ? src.emissive.getHex() : isGlass ? 0x3b7198 : 0,
+            emissiveIntensity: hasEmissive ? Math.min(0.85, src.emissiveIntensity) : isGlass ? 0.16 : 0,
           });
           if (src.map) {
             const clone = toon.clone();
@@ -101,6 +101,18 @@ export class ModelLoader {
             const clone = toon.clone();
             clone.vertexColors = true;
             return clone;
+          }
+          // Subtle tactile stone/brick micro-relief bump on architectural Blender walls (keeps 100% anime cel feel!)
+          if (!preserveMembraneRig && !isGlass && !hasEmissive && obj.geometry.attributes.uv && src.roughness > 0.58) {
+            const isBrick = /brick|terra|red/i.test(src.name);
+            const bumpKey = isBrick ? 'terracottaBrick' : 'whiteStucco';
+            const bumpTex = this.materials.textures.getBump(bumpKey, 2, 2);
+            if (bumpTex) {
+              const clone = toon.clone();
+              clone.bumpMap = bumpTex;
+              clone.bumpScale = isBrick ? 0.032 : 0.016;
+              return clone;
+            }
           }
           return toon;
         }

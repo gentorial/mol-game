@@ -22,7 +22,7 @@ import {
 } from '@/world/CoordinateSystem';
 import { ANIME_PALETTE, ToonMaterials } from '@/render/ToonMaterials';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
-import { createSolidPrismGeometry, MUNICIPAL_ROAD_CORRIDORS } from '@/world/PolygonGeometry';
+import { createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 export interface UnderpassInfo {
   centerMid: THREE.Vector3;
@@ -47,6 +47,7 @@ export class TerrainSystem {
   readonly group = new THREE.Group();
   underpass: UnderpassInfo | null = null;
   waterLevels = new Map<string, number>();
+  courtyardPonds = new Set<string>();
 
   private openCutZones: Array<{
     sx: number;
@@ -112,6 +113,7 @@ export class TerrainSystem {
     campusMeta?: CampusMapData['meta'],
     osmRoads?: OsmRoadsData,
     models?: HighPolyModelMap,
+    lawnPolys?: Array<{ id: string; name: string; type?: string; campus?: string; polygon: Point2[] }>,
   ): void {
     void roadPolys;
     const { gridNX: nx, gridNZ: nz, gridStep: step, originX: x0, originZ: z0, heightGrid: g } = this;
@@ -124,7 +126,8 @@ export class TerrainSystem {
       }
     }
 
-    // 2. Water beds (depressed ~3.4m below bank) + Real OSM Yexi Lake Central Island!
+    // 2. Water beds: large natural lakes depress smoothly; compact courtyard reflecting pools sit flush inside crisp granite rims
+    //    (preventing coarse 9.44m terrain craters from undermining adjacent roads or poking grass wedges through shallow ponds!).
     const islandCenter: Point2 = campusMeta?.yexi_island_center ?? [-665.4, -279.8];
     const islandPoly: Point2[] | undefined = campusMeta?.yexi_island_poly;
     for (const w of waterPolys) {
@@ -132,9 +135,37 @@ export class TerrainSystem {
       const bb = polyBBox(w.polygon);
       const bank = this.rawBaseHeight(bb.cx, bb.cz);
       const isYexi = w.id === 'water_yexi' || w.name.includes('也西湖');
-      const level = bank - (isYexi ? 0.55 : 0.25);
+      const isCourtyardPool = !isYexi && Math.min(bb.w, bb.d) < 42;
+
+      if (isCourtyardPool) {
+        // Flatten courtyard pond footprint cleanly at bank datum so water (+0.07m) sits inside a crisp 0.24m stone rim
+        // with ZERO grass poke-through and ZERO steep bank crater undermining nearby roads!
+        this.courtyardPonds.add(w.id);
+        this.waterLevels.set(w.id, bank + 0.07);
+        const minI = Math.max(0, Math.floor((bb.minx - x0 - 6) / step));
+        const maxI = Math.min(nx - 1, Math.ceil((bb.maxx - x0 + 6) / step));
+        const minJ = Math.max(0, Math.floor((bb.minz - z0 - 6) / step));
+        const maxJ = Math.min(nz - 1, Math.ceil((bb.maxz - z0 + 6) / step));
+        for (let iz = minJ; iz <= maxJ; iz++) {
+          for (let ix = minI; ix <= maxI; ix++) {
+            const x = x0 + ix * step;
+            const z = z0 + iz * step;
+            if (polyContains(w.polygon, x, z)) {
+              g[iz * nx + ix] = bank - 0.02;
+            } else {
+              const d = Math.sqrt(polyClosestOnBoundary(w.polygon, x, z).d2);
+              if (d < 5.0) {
+                g[iz * nx + ix] = lerp(bank, g[iz * nx + ix], smoothstep(0, 5.0, d));
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      const level = bank - (isYexi ? 0.45 : 0.22);
       this.waterLevels.set(w.id, level);
-      const bottom = level - 3.4;
+      const bottom = level - 2.6;
 
       const minI = Math.max(0, Math.floor((bb.minx - x0 - 6) / step));
       const maxI = Math.min(nx - 1, Math.ceil((bb.maxx - x0 + 6) / step));
@@ -146,7 +177,7 @@ export class TerrainSystem {
           const z = z0 + iz * step;
           if (polyContains(w.polygon, x, z)) {
             const d = Math.sqrt(polyClosestOnBoundary(w.polygon, x, z).d2);
-            g[iz * nx + ix] = lerp(level, bottom, smoothstep(0, 7, d));
+            g[iz * nx + ix] = lerp(level - 0.18, bottom, smoothstep(0, 7, d));
           }
         }
       }
@@ -262,8 +293,8 @@ export class TerrainSystem {
     // 5. Build Real OSM Jinzhai Road Underpass FIRST so we know exact open approach cut zones
     this.buildJinzhaiUnderpass(campusMeta, materials, physics);
 
-    // 6. Build 4096x3072 anime terrain mesh with watertight 8x8 (1.18m) local subdivided cut around BOTH ramps!
-    this.buildTerrainMesh(buildings, waterPolys, plazaPolys, fieldPolys, campusMeta, osmRoads, materials, physics);
+    // 6. Build world-space multi-biome splatted anime terrain mesh with watertight 8x8 (1.18m) local subdivided cut!
+    this.buildTerrainMesh(buildings, waterPolys, plazaPolys, fieldPolys, campusMeta, osmRoads, materials, physics, lawnPolys);
 
     // 7. Lock heightAt() to sample the EXACT rendered & collided mesh (0.000mm parity!)
     this.useMeshGrid = true;
@@ -908,17 +939,25 @@ export class TerrainSystem {
     physics.addBoxCollider(bb.cx, baseY + height * 0.5, bb.cz, bb.w * 0.46, height * 0.5, bb.d * 0.46);
   }
 
-  private buildCampusGroundTexture(
+  /**
+   * Builds a lightweight 2048x1536 linear RGBA Biome Control Splat Mask (ZERO blurry painted roads!).
+   *  - R = Campus Meadow Grass (West / Mid / East real OSM bounds + Yexi Island)
+   *  - G = Granite Plazas & Building Foundation Pads
+   *  - B = Athletic Terracotta Tracks & Lakebeds
+   *  - (0,0,0) = Urban Hefei Stone Backdrop
+   * Actual visual surface detail is sampled at razor-sharp world-meter frequencies (~1cm/texel!) in GLSL.
+   */
+  private buildTerrainBiomeMask(
     buildings: BuildingInstance[],
     waterPolys: Array<{ id: string; name: string; polygon: Point2[] }>,
     plazaPolys: Point2[][],
     fieldPolys: Array<{ id: string; name: string; polygon: Point2[] }>,
     campusMeta?: CampusMapData['meta'],
-    osmRoads?: OsmRoadsData,
+    lawnPolys?: Array<{ id: string; name: string; type?: string; campus?: string; polygon: Point2[] }>,
   ): THREE.CanvasTexture | null {
     if (typeof document === 'undefined') return null;
-    const W = 4096;
-    const H = 3072;
+    const W = 2048;
+    const H = 1536;
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
@@ -938,183 +977,101 @@ export class TerrainSystem {
       ctx.closePath();
     };
 
-    // 1. Urban Hefei surrounding backdrop (warm light urban stone/sage outside campus)
-    ctx.fillStyle = '#c8cebd';
+    // Base: Urban Hefei surrounding backdrop (R=0, G=0, B=0)
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
-    // Paint lush anime campus meadow grass inside the 3 REAL OSM campus boundary polygons!
-    const campusBounds = [
-      campusMeta?.campus_bounds?.west,
-      campusMeta?.campus_bounds?.mid,
-      campusMeta?.campus_bounds?.east,
-    ].filter((p): p is Point2[] => Boolean(p && p.length >= 3));
+    // 1. Real Official Campus Plan Layout:
+    //  - West Campus (where OSM maps all 125 manicured lawn/wood/garden islands!): paved granite campus
+    //    courtyards & forecourts as base (#00ff00), topped with ALL 125 exact green lawn islands (#ff0000)!
+    //  - Mid & East Campuses: lush campus meadow grass (#ff0000) base with crisp paved building aprons (#00ff00)!
+    const westBound = campusMeta?.campus_bounds?.west;
+    const midBound = campusMeta?.campus_bounds?.mid;
+    const eastBound = campusMeta?.campus_bounds?.east;
+    const hasWestLawns = Boolean(lawnPolys && lawnPolys.filter((l) => l.campus === 'west').length >= 40);
 
-    ctx.save();
-    if (campusBounds.length > 0) {
-      ctx.beginPath();
-      for (const poly of campusBounds) {
-        poly.forEach(([x, z], i) => {
-          if (i === 0) ctx.moveTo(toPxX(x), toPxY(z));
-          else ctx.lineTo(toPxX(x), toPxY(z));
-        });
-        ctx.closePath();
-      }
-      ctx.fillStyle = '#89bf60';
+    if (westBound && westBound.length >= 3) {
+      tracePoly(westBound);
+      ctx.fillStyle = hasWestLawns ? '#00ff00' : '#ff0000';
       ctx.fill();
-      ctx.clip();
-    } else {
-      ctx.fillStyle = '#89bf60';
+    }
+    ctx.fillStyle = '#ff0000';
+    for (const poly of [midBound, eastBound]) {
+      if (poly && poly.length >= 3) {
+        tracePoly(poly);
+        ctx.fill();
+      }
+    }
+    if (!westBound && !midBound && !eastBound) {
+      ctx.fillStyle = '#ff0000';
       ctx.fillRect(0, 0, W, H);
     }
 
-    let seed = 19580920;
-    const rand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-    for (let i = 0; i < 750; i++) {
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(164, 212, 114, 0.34)' : 'rgba(110, 168, 76, 0.28)';
-      ctx.beginPath();
-      ctx.ellipse(
-        rand() * W,
-        rand() * H,
-        24 + rand() * 82,
-        16 + rand() * 58,
-        rand() * Math.PI,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 2. Plazas & Athletic Tracks/Courts
-    for (const poly of plazaPolys) {
-      if (poly.length < 3) continue;
-      ctx.save();
-      tracePoly(poly);
-      ctx.fillStyle = '#e3ddd0';
-      ctx.fill();
-      ctx.strokeStyle = '#c5bdb0';
-      ctx.lineWidth = Math.max(2, 0.8 * pxPerM);
-      ctx.stroke();
-      ctx.restore();
-    }
-    for (const f of fieldPolys) {
-      if (f.polygon.length < 3) continue;
-      const isTrack = f.id === 'field_2' || f.id === 'field_3' || f.name.includes('田径');
-      ctx.save();
-      tracePoly(f.polygon);
-      ctx.fillStyle = isTrack ? '#d47462' : '#68a677';
-      ctx.fill();
-      ctx.strokeStyle = '#ece6db';
-      ctx.lineWidth = Math.max(2, 0.7 * pxPerM);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 3. ALL 488 REAL OSM ROADS & FOOTPATHS (sorted narrow -> wide so major avenues layer cleanly on top!)
-    if (osmRoads?.roads?.length) {
-      const surfaceRoads = osmRoads.roads
-        .filter((r) => !r.isTunnel && !(r.isBridge && r.layer >= 1) && r.points.length >= 2)
-        .slice()
-        .sort((a, b) => a.widthM - b.widthM);
-
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (const r of surfaceRoads) {
-        const isFoot = r.highway === 'footway' || r.highway === 'path' || r.highway === 'steps' || r.highway === 'pedestrian' || r.highway === 'cycleway';
-        const isMajor = r.highway === 'trunk' || r.highway === 'primary' || r.highway === 'secondary' || r.highway === 'tertiary' || r.highway === 'motorway';
-
-        ctx.beginPath();
-        r.points.forEach(([x, z], i) => {
-          if (i === 0) ctx.moveTo(toPxX(x), toPxY(z));
-          else ctx.lineTo(toPxX(x), toPxY(z));
-        });
-
-        // Pale stone sidewalk curb
-        ctx.strokeStyle = isFoot ? '#cbc4b6' : '#ddd7c9';
-        ctx.lineWidth = Math.max(isFoot ? 3 : 5, (r.widthM + (isMajor ? 3.8 : 1.8)) * pxPerM);
-        ctx.stroke();
-
-        // Crisp anime road surface
-        ctx.strokeStyle = isFoot ? '#e2dccf' : isMajor ? '#4f5763' : '#6e7784';
-        ctx.lineWidth = Math.max(isFoot ? 2.2 : 3.5, r.widthM * pxPerM);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 4. Crisp double-yellow median lines along the 6 real multi-point OSM municipal arterial corridors
-    const majors = osmRoads?.meta?.majorCorridors ?? [];
-    if (majors.length > 0) {
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (const road of majors) {
-        if (road.points.length < 2) continue;
-        ctx.beginPath();
-        road.points.forEach(([x, z], i) => {
-          if (i === 0) ctx.moveTo(toPxX(x), toPxY(z));
-          else ctx.lineTo(toPxX(x), toPxY(z));
-        });
-        ctx.strokeStyle = '#dcd6c8';
-        ctx.lineWidth = Math.max(8, (road.widthM + 4.0) * pxPerM);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#4c5460';
-        ctx.lineWidth = Math.max(6, road.widthM * pxPerM);
-        ctx.stroke();
-
-        ctx.strokeStyle = '#e6be56';
-        ctx.lineWidth = Math.max(1.5, 0.65 * pxPerM);
-        ctx.stroke();
-      }
-      ctx.restore();
-    } else {
-      ctx.save();
-      for (const road of MUNICIPAL_ROAD_CORRIDORS) {
-        ctx.beginPath();
-        ctx.moveTo(toPxX(road.start[0]), toPxY(road.start[1]));
-        ctx.lineTo(toPxX(road.end[0]), toPxY(road.end[1]));
-        ctx.strokeStyle = '#4e5662';
-        ctx.lineWidth = Math.max(6, road.widthM * pxPerM);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 5. Crisp light-stone building foundation pads under every building
-    ctx.fillStyle = '#d8d3c6';
+    // 2. Crisp Granite Plazas & Building Paved Forecourts (G=255)
+    ctx.fillStyle = '#00ff00';
+    ctx.strokeStyle = '#00ff00';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, 11.0 * pxPerM);
     for (const b of buildings) {
       if (b.polygon.length < 3) continue;
       tracePoly(b.polygon);
       ctx.fill();
+      ctx.stroke();
+    }
+    for (const poly of plazaPolys) {
+      if (poly.length < 3) continue;
+      tracePoly(poly);
+      ctx.fill();
     }
 
-    // 6. Sandy-stone lakebeds under water polygons + keep Yexi Lake Island lush meadow green!
-    ctx.fillStyle = '#c5ba9b';
+    // 3. Paint ALL 148 Real OSM Campus Lawns, Gardens & Woods cleanly on top (#ff0000 -> lush tiled anime grass!)
+    if (lawnPolys && lawnPolys.length > 0) {
+      ctx.fillStyle = '#ff0000';
+      for (const l of lawnPolys) {
+        if (l.polygon.length < 3) continue;
+        tracePoly(l.polygon);
+        ctx.fill();
+      }
+    }
+
+    // Also keep a lush natural lakeside park border around Yexi Lake!
+    const yexi = waterPolys.find((w) => w.id === 'water_yexi' || w.name.includes('也西湖'));
+    if (yexi && yexi.polygon.length >= 3) {
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = Math.max(8, 26.0 * pxPerM);
+      ctx.lineJoin = 'round';
+      tracePoly(yexi.polygon);
+      ctx.stroke();
+    }
+
+    // 4. Athletic Tracks (B=255 -> terracotta running track) & Sports Turf (R=255)
+    for (const f of fieldPolys) {
+      if (f.polygon.length < 3) continue;
+      const isTrack = f.id === 'field_2' || f.id === 'field_3' || f.name.includes('田径');
+      tracePoly(f.polygon);
+      ctx.fillStyle = isTrack ? '#0000ff' : '#ff0000';
+      ctx.fill();
+    }
+
+    // 5. Sandy Lakebeds under water polygons (#0078ff) + Yexi Lake Central Island Lush Meadow (#ff0000)!
+    ctx.fillStyle = '#0078ff';
     for (const w of waterPolys) {
       if (w.polygon.length < 3) continue;
       tracePoly(w.polygon);
       ctx.fill();
     }
     if (campusMeta?.yexi_island_poly && campusMeta.yexi_island_poly.length >= 3) {
-      ctx.save();
       tracePoly(campusMeta.yexi_island_poly);
-      ctx.fillStyle = '#85bc5d';
+      ctx.fillStyle = '#ff0000';
       ctx.fill();
-      ctx.strokeStyle = '#d5ccb8';
-      ctx.lineWidth = Math.max(2, 1.2 * pxPerM);
-      ctx.stroke();
-      ctx.restore();
     }
 
     const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.colorSpace = THREE.NoColorSpace;
     tex.flipY = false;
-    tex.anisotropy = 8;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
     tex.needsUpdate = true;
     return tex;
   }
@@ -1128,6 +1085,7 @@ export class TerrainSystem {
     osmRoads: OsmRoadsData | undefined,
     materials: ToonMaterials,
     physics: PhysicsWorld,
+    lawnPolys?: Array<{ id: string; name: string; type?: string; campus?: string; polygon: Point2[] }>,
   ): void {
     const stride = this.meshStride;
     const vxCount = Math.floor((this.gridNX - 1) / stride) + 1;
@@ -1256,17 +1214,86 @@ export class TerrainSystem {
     geo.setIndex(new THREE.BufferAttribute(idxArray, 1));
     geo.computeVertexNormals();
 
-    const groundTex = this.buildCampusGroundTexture(
+    void osmRoads;
+    const biomeMask = this.buildTerrainBiomeMask(
       buildings,
       waterPolys,
       plazaPolys,
       fieldPolys,
       campusMeta,
-      osmRoads,
+      lawnPolys,
     );
-    const mat = materials.getToon(0xffffff).clone();
-    if (groundTex) {
-      mat.map = groundTex;
+    const mat = materials.getToon(0xffffff, { steps: 4 }).clone();
+    if (biomeMask) {
+      // True World-Space Multi-Texture Splatting (ZERO stretched blurry ground map!)
+      // Every biome samples razor-sharp 512x512 repeating anime tiles at true meter frequencies (~1cm/texel!)
+      const grassTex = materials.textures.get('animeGrass', 1, 1);
+      const graniteTex = materials.textures.get('granitePlaza', 1, 1);
+      const sandTex = materials.textures.get('sandyStone', 1, 1);
+      const urbanTex = materials.textures.get('whiteStucco', 1, 1);
+      mat.map = biomeMask;
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uGrassTex = { value: grassTex };
+        shader.uniforms.uGraniteTex = { value: graniteTex };
+        shader.uniforms.uSandTex = { value: sandTex };
+        shader.uniforms.uUrbanTex = { value: urbanTex };
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             varying vec3 vTerrainWorldPos;`,
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             vTerrainWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+             uniform sampler2D uGrassTex;
+             uniform sampler2D uGraniteTex;
+             uniform sampler2D uSandTex;
+             uniform sampler2D uUrbanTex;
+             varying vec3 vTerrainWorldPos;`,
+          )
+          .replace(
+            '#include <map_fragment>',
+            `#ifdef USE_MAP
+               vec4 mask = texture2D(map, vMapUv);
+               vec2 wp = vTerrainWorldPos.xz;
+
+               // Dual-scale organic Shinkai meadow grass (crisp 5.2m blade tile + 28m rotated sunlit variation -> ZERO grid repetition!)
+               vec3 grassNear = texture2D(uGrassTex, wp * 0.19).rgb;
+               vec2 rotWp = vec2(wp.x * 0.80 - wp.y * 0.60, wp.x * 0.60 + wp.y * 0.80);
+               vec3 grassMacro = texture2D(uGrassTex, rotWp * 0.036).rgb;
+               vec3 cGrass = grassNear * (0.86 + grassMacro * 0.28);
+
+               // Crisp 3.4m architectural granite plaza flagstones
+               vec3 cPlaza = texture2D(uGraniteTex, wp * 0.29).rgb * vec3(1.02, 1.00, 0.96);
+
+               // Athletic terracotta running track vs sandy lakebed (distinguished cleanly by G channel!)
+               vec3 cSand = texture2D(uSandTex, wp * 0.22).rgb * vec3(0.86, 0.82, 0.72);
+               vec3 cTrack = texture2D(uUrbanTex, wp * 0.35).rgb * vec3(0.84, 0.45, 0.37);
+               vec3 cBlueBiome = mix(cTrack, cSand, smoothstep(0.15, 0.45, mask.g));
+
+               // Clean warm urban stone outside campus walls
+               vec3 cUrban = texture2D(uUrbanTex, wp * 0.14).rgb * vec3(0.82, 0.84, 0.78);
+
+               float wGrass = mask.r;
+               float wBlue = mask.b;
+               float wPlaza = mask.g * (1.0 - wBlue);
+               float wSum = wGrass + wPlaza + wBlue;
+               float wUrban = max(0.0, 1.0 - wSum);
+               float norm = max(1.0, wSum);
+
+               vec3 terrainRgb = (cGrass * wGrass + cPlaza * wPlaza + cBlueBiome * wBlue) / norm + cUrban * wUrban;
+               diffuseColor.rgb *= terrainRgb;
+             #endif`,
+          );
+      };
+      mat.customProgramCacheKey = () => 'ustc-anime-worldspace-splat-v2';
     } else {
       mat.color.setHex(ANIME_PALETTE.grass);
     }

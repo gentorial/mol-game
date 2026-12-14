@@ -35,6 +35,7 @@ export interface RawPolygonFeature {
   id: string;
   name?: string;
   type?: string;
+  campus?: string;
   polygon: Point2[];
   center?: Point2;
 }
@@ -315,6 +316,14 @@ export interface HudSnapshot {
   buildingCount: number;
   interiorCount: number;
   nearestBoss: { name: string; gpa: number; hpRatio: number; sizeRatio: number; defeated: boolean } | null;
+  activeSquad: {
+    id: string;
+    label: string;
+    phase: string;
+    phaseText: string;
+    aliveCount: number;
+    totalCount: number;
+  } | null;
   elevatorPanel: { currentFloor: number; floors: number[] } | null;
   elevatorRide: { currentFloor: number; targetFloor: number; direction: 'up' | 'down'; statusText: string } | null;
 }

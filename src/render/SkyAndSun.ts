@@ -20,8 +20,10 @@ export class SkyAndSun {
   private readonly sunOutlineMat: THREE.LineBasicMaterial;
   private readonly sunGlowMat: THREE.MeshBasicMaterial;
   private readonly cloudGroup = new THREE.Group();
-  private readonly cloudMat: THREE.MeshBasicMaterial;
+  private readonly cloudMat: THREE.ShaderMaterial;
   private readonly scene: THREE.Scene;
+  readonly sunDir = new THREE.Vector3(0.55, 0.72, 0.28).normalize();
+  readonly horizonColor = new THREE.Color(0xeef6ff);
 
   /** Minutes from midnight (e.g., 510 = 08:30, 1110 = 18:30). */
   timeMinutes = 9 * 60 + 20;
@@ -34,15 +36,17 @@ export class SkyAndSun {
     this.scene = scene;
     this.group.name = 'sky-and-sun';
 
-    // Anime vertical gradient sky dome (follows camera at r=820m so it NEVER clips camera.far!)
+    // Shinkai-inspired anime sky dome with zenith gradient + warm solar Mie scattering glow!
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        uTop: { value: new THREE.Color(0x6db4f2) },
-        uMid: { value: new THREE.Color(0xbce0fc) },
-        uHorizon: { value: new THREE.Color(0xf4f8ff) },
+        uTop: { value: new THREE.Color(0x4b99eb) },
+        uMid: { value: new THREE.Color(0xa6d8ff) },
+        uHorizon: { value: new THREE.Color(0xf0f7ff) },
+        uSunDir: { value: this.sunDir.clone() },
+        uSunGlow: { value: new THREE.Color(0xfff1c9) },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -55,38 +59,49 @@ export class SkyAndSun {
         uniform vec3 uTop;
         uniform vec3 uMid;
         uniform vec3 uHorizon;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunGlow;
         varying vec3 vDir;
         void main() {
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.25, h));
-          col = mix(col, uTop, smoothstep(0.22, 0.85, h));
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));
+          col = mix(col, uTop, smoothstep(0.20, 0.82, h));
+          // Soft Shinkai solar Mie atmospheric scattering halo around the Sun Membrane!
+          float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+          float wideGlow = pow(sunDot, 5.0) * 0.26;
+          float coreGlow = pow(sunDot, 42.0) * 0.42;
+          col = mix(col, uSunGlow, clamp(wideGlow + coreGlow, 0.0, 0.65));
+          // Crisp bright luminous horizon haze band
+          float horizBand = pow(1.0 - h, 6.0) * 0.24;
+          col = mix(col, mix(uHorizon, uSunGlow, 0.28), horizBand);
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(820, 24, 16), this.skyMat);
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(820, 28, 20), this.skyMat);
     this.skyDome.frustumCulled = false;
     this.skyDome.renderOrder = -1000;
     this.group.add(this.skyDome);
 
-    // Directional Sun Light + Hemisphere Anime Bounce
-    this.sunLight = new THREE.DirectionalLight(0xfff7e6, 1.45);
+    // Crisp High-Resolution Directional Sun Light + Balanced Sky/Ground Anime Bounce
+    this.sunLight = new THREE.DirectionalLight(0xfff7e6, 1.52);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 1600;
-    const d = 160;
+    this.sunLight.shadow.camera.far = 1400;
+    const d = 118; // Tighter frustum -> significantly crisper anime building & tree shadows!
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0002;
-    this.sunLight.shadow.normalBias = 0.09;
+    this.sunLight.shadow.bias = -0.00018;
+    this.sunLight.shadow.normalBias = 0.055;
     this.group.add(this.sunLight);
     this.group.add(this.sunLight.target);
 
-    // Warm limestone architectural ground bounce (eliminates sickly olive-green interior ceilings!)
-    this.hemiLight = new THREE.HemisphereLight(0xd8eeff, 0xddd4c2, 0.94);
+    // Rich azure sky zenith bounce + warm sunlit limestone ground bounce (vivid Shinkai contrast!)
+    this.hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0xddd4c2, 0.96);
     this.group.add(this.hemiLight);
 
     // Giant Glowing Sun Membrane (太阳膜):
@@ -106,16 +121,32 @@ export class SkyAndSun {
       fog: false,
     });
 
-    // Outer radiant halo sized grandly for the giant Sky Sun Membrane (太阳膜)!
+    // Smooth Gaussian radial-fade solar corona halo (ZERO hard circle edge against the sky!)
     const halo = new THREE.Mesh(
-      new THREE.CircleGeometry(198, 36),
-      new THREE.MeshBasicMaterial({
-        color: 0xffebb0,
+      new THREE.PlaneGeometry(420, 420),
+      new THREE.ShaderMaterial({
         transparent: true,
-        opacity: 0.26,
-        side: THREE.DoubleSide,
-        fog: false,
         depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uColor: { value: new THREE.Color(0xfff0b8) },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          void main() {
+            float r = length(vUv * 2.0 - 1.0);
+            float glow = pow(clamp(1.0 - r, 0.0, 1.0), 2.35) * 0.44;
+            gl_FragColor = vec4(uColor, glow);
+          }
+        `,
       }),
     );
     this.sunMembrane.add(halo);
@@ -145,13 +176,31 @@ export class SkyAndSun {
 
     this.group.add(this.sunMembrane);
 
-    // Stylized Shinkai/Ghibli-inspired drifting anime cloud puffs high across the sky!
-    this.cloudMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+    // Two-tone Shinkai/Ghibli stylized cumulus clouds (warm sunlit tops + cool lavender-blue undersides!)
+    this.cloudMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.86,
-      fog: false,
       depthWrite: false,
+      uniforms: {
+        uTopColor: { value: new THREE.Color(0xffffff) },
+        uShadeColor: { value: new THREE.Color(0xc5d8f4) },
+      },
+      vertexShader: `
+        varying vec3 vN;
+        void main() {
+          vN = normalize(normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uShadeColor;
+        varying vec3 vN;
+        void main() {
+          float lit = smoothstep(-0.35, 0.45, vN.y);
+          vec3 col = mix(uShadeColor, uTopColor, lit);
+          gl_FragColor = vec4(col, 0.90);
+        }
+      `,
     });
     const puffGeo = new THREE.IcosahedronGeometry(1, 1);
     const cloudSeeds = [
@@ -246,6 +295,8 @@ export class SkyAndSun {
       Math.max(0.06, elev * 0.92),
       0.28,
     ).normalize();
+    this.sunDir.copy(sunDir);
+    this.skyMat.uniforms.uSunDir.value.copy(sunDir);
 
     // Keep Sky Dome & Sun Membrane cleanly inside camera.far (never clipped to black!)
     this.skyDome.position.copy(focusPos);
@@ -302,20 +353,23 @@ export class SkyAndSun {
     this.sunGlowMat.color.copy(sunCol);
     this.sunOutlineMat.color.copy(sunCol).multiplyScalar(0.75);
 
-    const skyTopDay = new THREE.Color(0x5eaaf0);
-    const skyTopDusk = new THREE.Color(0x4c5f94);
+    const skyTopDay = new THREE.Color(0x4a98ec);
+    const skyTopDusk = new THREE.Color(0x425792);
     const skyHorizDay = new THREE.Color(0xeef6ff);
-    const skyHorizDusk = new THREE.Color(0xffc08c);
+    const skyHorizDusk = new THREE.Color(0xffbe88);
     const warmth = progress < 0.22 ? 1 - progress / 0.22 : progress > 0.72 ? (progress - 0.72) / 0.28 : 0;
 
     this.skyMat.uniforms.uTop.value.copy(skyTopDay).lerp(skyTopDusk, warmth);
-    this.skyMat.uniforms.uMid.value.copy(new THREE.Color(0xb2dcff)).lerp(new THREE.Color(0xf6b98e), warmth);
+    this.skyMat.uniforms.uMid.value.copy(new THREE.Color(0xa2d6ff)).lerp(new THREE.Color(0xf6b484), warmth);
     this.skyMat.uniforms.uHorizon.value.copy(skyHorizDay).lerp(skyHorizDusk, warmth);
+    this.skyMat.uniforms.uSunGlow.value.setHex(0xfff1ca).lerp(new THREE.Color(0xffa45e), warmth * 0.85);
+    this.horizonColor.copy(this.skyMat.uniforms.uHorizon.value);
 
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.copy(this.skyMat.uniforms.uHorizon.value);
+      this.scene.fog.color.copy(this.horizonColor);
     }
-    this.cloudMat.color.setHex(0xffffff).lerp(new THREE.Color(0xffcfa6), warmth * 0.72);
+    this.cloudMat.uniforms.uTopColor.value.setHex(0xffffff).lerp(new THREE.Color(0xffd7b0), warmth * 0.75);
+    this.cloudMat.uniforms.uShadeColor.value.setHex(0xc4daf5).lerp(new THREE.Color(0xd28fa4), warmth * 0.78);
     this.cloudGroup.position.x = focusPos.x * 0.35 + ((this.timeMinutes * 1.8) % 600) - 300;
     this.cloudGroup.position.z = focusPos.z * 0.35;
   }

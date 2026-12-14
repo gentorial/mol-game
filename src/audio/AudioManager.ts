@@ -127,6 +127,18 @@ export class AudioManager {
     this.tone(190, 0.42, 'sine', 0.09, 0, 240);
   }
 
+  playSquadHorn(): void {
+    // Cheeky twin-beep USTC e-bike squad horn ("嘀—嘀！")
+    this.tone(520, 0.11, 'square', 0.16, 0, 540);
+    this.tone(660, 0.16, 'square', 0.18, 0.14, 680);
+  }
+
+  playMechanicsMegaPush(): void {
+    // Heavy anime Mechanics radial repulsion boom!
+    this.tone(165, 0.34, 'sawtooth', 0.32, 0, 48);
+    this.tone(320, 0.24, 'triangle', 0.24, 0.03, 92);
+  }
+
   dispose(): void {
     this.ctx?.close().catch(() => {});
     this.ctx = null;

@@ -12,6 +12,10 @@ import {
 } from '@/gameplay/GameData';
 import { createNewSave } from '@/gameplay/SaveManager';
 import { CLASS_LEVELS } from '@/gameplay/ClassScheduleSystem';
+import {
+  computeFlankerBehindPoint,
+  computeSquadVFormationOffsets,
+} from '@/gameplay/MembraneSquadSystem';
 
 describe('USTC Gameplay Rules & Discrete GPA Engine', () => {
   it('snaps strictly to the 12 discrete USTC GPA values', () => {
@@ -88,5 +92,31 @@ describe('USTC Gameplay Rules & Discrete GPA Engine', () => {
     expect(targets.has('teach2')).toBe(true);
     expect(targets.has('teach1')).toBe(true);
     expect(targets.has('gym')).toBe(true);
+  });
+
+  it('positions the 5-membrane e-bike squad in V-formation and computes exact rear mechanics-push flank geometry', () => {
+    const slots = computeSquadVFormationOffsets();
+    expect(slots).toHaveLength(5);
+    expect(slots.filter((s) => s.role === 'vanguard')).toHaveLength(4);
+    expect(slots.filter((s) => s.role === 'flanker')).toHaveLength(1);
+    expect(slots[4].forward).toBeLessThan(0);
+
+    // 4 vanguards landed near (0, 0); player flees toward +Z (0, 12) -> flanker must roll to (0, -4.6) strictly behind vanguards!
+    const behind = computeFlankerBehindPoint(
+      [
+        { x: -1, z: 0 },
+        { x: 1, z: 0 },
+        { x: -0.5, z: 1 },
+        { x: 0.5, z: -1 },
+      ],
+      { x: 0, z: 12 },
+      4.6,
+    );
+    expect(behind.centroidX).toBeCloseTo(0, 4);
+    expect(behind.centroidZ).toBeCloseTo(0, 4);
+    expect(behind.dirX).toBeCloseTo(0, 4);
+    expect(behind.dirZ).toBeCloseTo(1, 4);
+    expect(behind.x).toBeCloseTo(0, 4);
+    expect(behind.z).toBeCloseTo(-4.6, 4);
   });
 });

@@ -4,7 +4,7 @@ import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { ModelLoader } from '@/render/ModelLoader';
-import { polyBBox, polyContains, worldX, worldZ } from '@/world/CoordinateSystem';
+import { polyBBox, polyClosestOnBoundary, polyContains, worldX, worldZ } from '@/world/CoordinateSystem';
 import { MUNICIPAL_ROAD_CORRIDORS } from '@/world/PolygonGeometry';
 
 interface SportsSite {
@@ -48,9 +48,23 @@ export function buildSportsAndStreets(
   models?: HighPolyModelMap,
   campusMeta?: CampusMapData['meta'],
   osmRoads?: OsmRoadsData,
+  waterPolys: Array<{ id: string; name: string; polygon: Point2[] }> = [],
 ): BuiltSportsAndStreets {
   const group = new THREE.Group();
   group.name = 'sports-and-anime-streets';
+
+  const waterBounds = waterPolys
+    .filter((w) => w.polygon.length >= 3)
+    .map((w) => ({ poly: w.polygon, bb: polyBBox(w.polygon) }));
+
+  const hitsWater = (x: number, z: number, pad = 0.5): boolean => {
+    for (const wb of waterBounds) {
+      if (x < wb.bb.minx - pad || x > wb.bb.maxx + pad || z < wb.bb.minz - pad || z > wb.bb.maxz + pad) continue;
+      if (polyContains(wb.poly, x, z)) return true;
+      if (pad > 0 && polyClosestOnBoundary(wb.poly, x, z).d2 < pad * pad) return true;
+    }
+    return false;
+  };
 
   const linePos: number[] = [];
   const lineCol: number[] = [];
@@ -306,6 +320,432 @@ export function buildSportsAndStreets(
     }
   }
 
+  // 2b. High-Res Mitered 3D OSM Campus Roads, Granite-Slab Footpaths, Intersection-Trimmed Curbs & Markings!
+  // Clean mitered bends + rounded junction disks + zero curbs/lines crossing intersections (~5 draw calls total!)
+  if (osmRoads?.roads?.length) {
+    const roadPos: number[] = [];
+    const roadUv: number[] = [];
+    const footPos: number[] = [];
+    const footUv: number[] = [];
+    const curbPos: number[] = [];
+    const curbUv: number[] = [];
+    const markPos: number[] = [];
+    const yellowPos: number[] = [];
+    const manholeSpots: Array<[number, number, number]> = [];
+
+    const pushRibbonQuad = (
+      posArr: number[],
+      uvArr: number[],
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number],
+      u0: number,
+      v0: number,
+      u1: number,
+      v1: number,
+    ) => {
+      posArr.push(...a, ...b, ...c, ...a, ...c, ...d);
+      uvArr.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    };
+
+    const pushCapDisk = (
+      posArr: number[],
+      uvArr: number[],
+      cx: number,
+      cz: number,
+      radius: number,
+      yLift: number,
+      tileScale: number,
+    ) => {
+      if (terrain.isInUnderpassCut(cx, cz, 1.4)) return;
+      const segs = 10;
+      const cy = terrain.heightAt(cx, cz) + yLift;
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s * Math.PI * 2) / segs;
+        const a1 = ((s + 1) * Math.PI * 2) / segs;
+        const x0 = cx + Math.cos(a0) * radius;
+        const z0 = cz + Math.sin(a0) * radius;
+        const x1 = cx + Math.cos(a1) * radius;
+        const z1 = cz + Math.sin(a1) * radius;
+        const y0 = terrain.heightAt(x0, z0) + yLift;
+        const y1 = terrain.heightAt(x1, z1) + yLift;
+        posArr.push(cx, cy, cz, x0, y0, z0, x1, y1, z1);
+        uvArr.push(
+          cx / tileScale,
+          cz / tileScale,
+          x0 / tileScale,
+          z0 / tileScale,
+          x1 / tileScale,
+          z1 / tileScale,
+        );
+      }
+    };
+
+    const isFootway = (hw: string) =>
+      hw === 'footway' || hw === 'path' || hw === 'steps' || hw === 'pedestrian' || hw === 'cycleway';
+    const isMajorWay = (hw: string) =>
+      hw === 'trunk' || hw === 'primary' || hw === 'secondary' || hw === 'tertiary' || hw === 'motorway';
+
+    const surfaceRoads = osmRoads.roads.filter(
+      (r) => !r.isTunnel && !(r.isBridge && r.layer >= 1) && r.points.length >= 2,
+    );
+
+    // Pre-index all vehicular road segments for exact intersection curb/line/footpath trimming!
+    interface VehSeg {
+      roadId: string;
+      ax: number;
+      az: number;
+      bx: number;
+      bz: number;
+      hw: number;
+      minx: number;
+      maxx: number;
+      minz: number;
+      maxz: number;
+    }
+    const vehSegs: VehSeg[] = [];
+    for (const r of surfaceRoads) {
+      if (isFootway(r.highway)) continue;
+      const hw = Math.max(4.6, r.widthM) * 0.5;
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const a = r.points[i];
+        const b = r.points[i + 1];
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.4) continue;
+        vehSegs.push({
+          roadId: r.id,
+          ax: a[0],
+          az: a[1],
+          bx: b[0],
+          bz: b[1],
+          hw,
+          minx: Math.min(a[0], b[0]) - hw - 1.5,
+          maxx: Math.max(a[0], b[0]) + hw + 1.5,
+          minz: Math.min(a[1], b[1]) - hw - 1.5,
+          maxz: Math.max(a[1], b[1]) + hw + 1.5,
+        });
+      }
+    }
+
+    const hitsVehRoad = (x: number, z: number, skipRoadId: string | null, extraPad: number): boolean => {
+      for (const s of vehSegs) {
+        if (skipRoadId !== null && s.roadId === skipRoadId) continue;
+        if (x < s.minx - extraPad || x > s.maxx + extraPad || z < s.minz - extraPad || z > s.maxz + extraPad) {
+          continue;
+        }
+        const dx = s.bx - s.ax;
+        const dz = s.bz - s.az;
+        const l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2));
+        const px = s.ax + t * dx;
+        const pz = s.az + t * dz;
+        const lim = s.hw + extraPad;
+        if ((x - px) * (x - px) + (z - pz) * (z - pz) < lim * lim) return true;
+      }
+      return false;
+    };
+
+    const resamplePolyline = (pts: Point2[], maxStep: number): Point2[] => {
+      const out: Point2[] = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 0.35) continue;
+        const n = Math.max(1, Math.ceil(len / maxStep));
+        for (let k = 1; k <= n; k++) {
+          const u = k / n;
+          out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+        }
+      }
+      return out;
+    };
+
+    for (const r of surfaceRoads) {
+      const foot = isFootway(r.highway);
+      const major = isMajorWay(r.highway);
+      // Skip closed-loop OSM pedestrian plaza outlines (area=yes polygons like Teach 3 courtyard plaza) —
+      // extruding a 5m ribbon around an indented plaza perimeter causes ugly overlapping granite spikes!
+      const isClosedLoop =
+        r.points.length >= 4 &&
+        Math.hypot(
+          r.points[0][0] - r.points[r.points.length - 1][0],
+          r.points[0][1] - r.points[r.points.length - 1][1],
+        ) < 1.2;
+      if (foot && isClosedLoop && r.highway === 'pedestrian') continue;
+
+      const w = foot ? Math.max(2.2, Math.min(3.6, r.widthM)) : Math.max(4.6, r.widthM);
+      const hw = w * 0.5;
+      // Clean vertical layering + polygonOffset so vehicular roads always sit cleanly above footpaths & terrain ridges!
+      const yLift = foot ? 0.036 : 0.082 + Math.min(0.024, w * 0.0011);
+      const tileScale = foot ? 3.2 : 4.2;
+
+      const subPts = resamplePolyline(r.points, 2.6);
+      if (subPts.length < 2) continue;
+
+      // Compute smooth mitered left/right vertex normals; break cleanly at bends (dot < 0.78) with circular cap disks
+      // so NO quad ever twists across a corner or opens a white sliver gap!
+      const nPts = subPts.length;
+      const segDirs: Array<[number, number]> = [];
+      const segNorms: Array<[number, number]> = [];
+      for (let i = 0; i < nPts - 1; i++) {
+        const dx = subPts[i + 1][0] - subPts[i][0];
+        const dz = subPts[i + 1][1] - subPts[i][1];
+        const len = Math.hypot(dx, dz) || 1;
+        const ux = dx / len;
+        const uz = dz / len;
+        segDirs.push([ux, uz]);
+        segNorms.push([-uz, ux]);
+      }
+
+      const miterN: Array<[number, number]> = [];
+      const isCorner: boolean[] = new Array(nPts).fill(false);
+      for (let i = 0; i < nPts; i++) {
+        const dPrev = segDirs[Math.max(0, i - 1)];
+        const dNext = segDirs[Math.min(segDirs.length - 1, i)];
+        const nPrev = segNorms[Math.max(0, i - 1)];
+        const nNext = segNorms[Math.min(segNorms.length - 1, i)];
+        const dot = dPrev[0] * dNext[0] + dPrev[1] * dNext[1];
+        let mx = nPrev[0] + nNext[0];
+        let mz = nPrev[1] + nNext[1];
+        const mLen = Math.hypot(mx, mz);
+        if (i > 0 && i < nPts - 1 && (mLen < 0.25 || dot < 0.78)) {
+          isCorner[i] = true;
+          miterN.push([nNext[0], nNext[1]]);
+        } else if (mLen < 0.15) {
+          miterN.push([nNext[0], nNext[1]]);
+        } else {
+          mx /= mLen;
+          mz /= mLen;
+          const denom = Math.max(0.82, mx * nNext[0] + mz * nNext[1]);
+          const scale = Math.min(1.18, 1 / denom);
+          miterN.push([mx * scale, mz * scale]);
+        }
+      }
+
+      // Rounded asphalt caps at start/end junctions (100% eliminates corner wedge gaps!)
+      if (!foot) {
+        pushCapDisk(roadPos, roadUv, subPts[0][0], subPts[0][1], hw, yLift - 0.002, tileScale);
+        pushCapDisk(roadPos, roadUv, subPts[nPts - 1][0], subPts[nPts - 1][1], hw, yLift - 0.002, tileScale);
+      }
+
+      let distAccum = 0;
+      const curbW = major ? 0.42 : 0.28;
+      const curbH = major ? 0.13 : 0.10;
+
+      for (let i = 0; i < nPts - 1; i++) {
+        const p0 = subPts[i];
+        const p1 = subPts[i + 1];
+        const stepLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        if (stepLen < 0.2) continue;
+
+        const mx = (p0[0] + p1[0]) * 0.5;
+        const mz = (p0[1] + p1[1]) * 0.5;
+        if (terrain.isInUnderpassCut(mx, mz, 1.4)) {
+          distAccum += stepLen;
+          continue;
+        }
+        // Trim footpaths cleanly right at vehicular road curbs AND keep non-bridge footpaths out of ponds/lakes!
+        if (
+          foot &&
+          (hitsVehRoad(mx, mz, null, hw * 0.65 + 0.5) ||
+            (hitsVehRoad(p0[0], p0[1], null, 0.45) && hitsVehRoad(p1[0], p1[1], null, 0.45)) ||
+            (!r.isBridge && (hitsWater(mx, mz, 0.35) || hitsWater(p0[0], p0[1], 0.1) || hitsWater(p1[0], p1[1], 0.1))))
+        ) {
+          distAccum += stepLen;
+          continue;
+        }
+
+        if (isCorner[i]) {
+          if (foot) {
+            pushCapDisk(footPos, footUv, p0[0], p0[1], hw, yLift - 0.002, tileScale);
+          } else {
+            pushCapDisk(roadPos, roadUv, p0[0], p0[1], hw, yLift - 0.002, tileScale);
+          }
+        }
+
+        // Non-twisting normals at broken corners: segment i uses its own true perpendicular at corner endpoints!
+        const n0 = isCorner[i] ? segNorms[i] : miterN[i];
+        const n1 = isCorner[i + 1] ? segNorms[i] : miterN[i + 1];
+        const ax = p0[0] - n0[0] * hw, az = p0[1] - n0[1] * hw;
+        const bx = p0[0] + n0[0] * hw, bz = p0[1] + n0[1] * hw;
+        const cx = p1[0] + n1[0] * hw, cz = p1[1] + n1[1] * hw;
+        const dx2 = p1[0] - n1[0] * hw, dz2 = p1[1] - n1[1] * hw;
+
+        // Transverse convex-ridge guard: if terrain centerline sits above left/right chord, lift edges cleanly above ridge!
+        const rawYa = terrain.heightAt(ax, az);
+        const rawYb = terrain.heightAt(bx, bz);
+        const rawYc = terrain.heightAt(cx, cz);
+        const rawYd = terrain.heightAt(dx2, dz2);
+        const ridge0 = Math.max(0, terrain.heightAt(p0[0], p0[1]) - 0.5 * (rawYa + rawYb));
+        const ridge1 = Math.max(0, terrain.heightAt(p1[0], p1[1]) - 0.5 * (rawYc + rawYd));
+        const ya = rawYa + ridge0 + yLift;
+        const yb = rawYb + ridge0 + yLift;
+        const yc = rawYc + ridge1 + yLift;
+        const yd = rawYd + ridge1 + yLift;
+
+        const v0 = distAccum / tileScale;
+        const v1 = (distAccum + stepLen) / tileScale;
+        const uSpan = w / tileScale;
+
+        if (foot) {
+          pushRibbonQuad(footPos, footUv, [ax, ya, az], [bx, yb, bz], [cx, yc, cz], [dx2, yd, dz2], 0, v0, uSpan, v1);
+        } else {
+          pushRibbonQuad(roadPos, roadUv, [ax, ya, az], [bx, yb, bz], [cx, yc, cz], [dx2, yd, dz2], 0, v0, uSpan, v1);
+
+          // Intersection-trimmed raised 3D granite curbs & crisp white shoulder lines (ZERO bars crossing junctions!)
+          for (const side of [-1, 1] as const) {
+            const in0x = p0[0] + n0[0] * side * hw, in0z = p0[1] + n0[1] * side * hw;
+            const in1x = p1[0] + n1[0] * side * hw, in1z = p1[1] + n1[1] * side * hw;
+            const cmx = (in0x + in1x) * 0.5;
+            const cmz = (in0z + in1z) * 0.5;
+
+            if (
+              hitsVehRoad(cmx, cmz, r.id, 0.72) ||
+              hitsVehRoad(in0x, in0z, r.id, 0.42) ||
+              hitsVehRoad(in1x, in1z, r.id, 0.42)
+            ) {
+              continue;
+            }
+
+            const out0x = p0[0] + n0[0] * side * (hw + curbW), out0z = p0[1] + n0[1] * side * (hw + curbW);
+            const out1x = p1[0] + n1[0] * side * (hw + curbW), out1z = p1[1] + n1[1] * side * (hw + curbW);
+            const yi0 = terrain.heightAt(in0x, in0z) + yLift;
+            const yi1 = terrain.heightAt(in1x, in1z) + yLift;
+            const yo0 = terrain.heightAt(out0x, out0z) + yLift;
+            const yo1 = terrain.heightAt(out1x, out1z) + yLift;
+            const yt0 = Math.max(yi0, yo0) + curbH;
+            const yt1 = Math.max(yi1, yo1) + curbH;
+            pushRibbonQuad(curbPos, curbUv, [in0x, yt0, in0z], [out0x, yt0, out0z], [out1x, yt1, out1z], [in1x, yt1, in1z], 0, v0, 0.25, v1);
+            pushRibbonQuad(curbPos, curbUv, [in0x, yi0 - 0.02, in0z], [in0x, yt0, in0z], [in1x, yt1, in1z], [in1x, yi1 - 0.02, in1z], 0, v0, 0.12, v1);
+
+            if (w >= 7.0) {
+              const lOff = side * (hw - 0.34);
+              const lHalf = 0.07;
+              const yL0 = terrain.heightAt(p0[0] + n0[0] * lOff, p0[1] + n0[1] * lOff) + yLift + 0.018;
+              const yL1 = terrain.heightAt(p1[0] + n1[0] * lOff, p1[1] + n1[1] * lOff) + yLift + 0.018;
+              const p0a: [number, number, number] = [p0[0] + n0[0] * (lOff - lHalf), yL0, p0[1] + n0[1] * (lOff - lHalf)];
+              const p0b: [number, number, number] = [p0[0] + n0[0] * (lOff + lHalf), yL0, p0[1] + n0[1] * (lOff + lHalf)];
+              const p1b: [number, number, number] = [p1[0] + n1[0] * (lOff + lHalf), yL1, p1[1] + n1[1] * (lOff + lHalf)];
+              const p1a: [number, number, number] = [p1[0] + n1[0] * (lOff - lHalf), yL1, p1[1] + n1[1] * (lOff - lHalf)];
+              markPos.push(...p0a, ...p0b, ...p1b, ...p0a, ...p1b, ...p1a);
+            }
+          }
+
+          // Double-yellow median stripes on major municipal boulevards (trimmed at intersections!)
+          if (major && w >= 12.0 && !hitsVehRoad(mx, mz, r.id, 0.35)) {
+            for (const yOff of [-0.18, 0.18]) {
+              const lh = 0.065;
+              const y0 = terrain.heightAt(p0[0], p0[1]) + yLift + 0.020;
+              const y1 = terrain.heightAt(p1[0], p1[1]) + yLift + 0.020;
+              yellowPos.push(
+                p0[0] + n0[0] * (yOff - lh), y0, p0[1] + n0[1] * (yOff - lh),
+                p0[0] + n0[0] * (yOff + lh), y0, p0[1] + n0[1] * (yOff + lh),
+                p1[0] + n1[0] * (yOff + lh), y1, p1[1] + n1[1] * (yOff + lh),
+                p0[0] + n0[0] * (yOff - lh), y0, p0[1] + n0[1] * (yOff - lh),
+                p1[0] + n1[0] * (yOff + lh), y1, p1[1] + n1[1] * (yOff + lh),
+                p1[0] + n1[0] * (yOff - lh), y1, p1[1] + n1[1] * (yOff - lh),
+              );
+            }
+          }
+
+          // Periodic cast-iron circular manhole covers along campus roads (every ~42m!)
+          if (
+            manholeSpots.length < 220 &&
+            Math.floor(distAccum / 42) !== Math.floor((distAccum + stepLen) / 42)
+          ) {
+            const mhOff = (manholeSpots.length % 2 === 0 ? 1 : -1) * Math.min(2.0, hw * 0.42);
+            const mhx = mx + n0[0] * mhOff;
+            const mhz = mz + n0[1] * mhOff;
+            if (!hitsVehRoad(mhx, mhz, r.id, 0.4)) {
+              manholeSpots.push([mhx, terrain.heightAt(mhx, mhz) + yLift + 0.016, mhz]);
+            }
+          }
+        }
+        distAccum += stepLen;
+      }
+    }
+
+    if (roadPos.length > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUv, 2));
+      geo.computeVertexNormals();
+      const mat = materials.getTexturedToon('asphaltRoad', 1, 1, 0xcad0da, { doubleSide: true }).clone();
+      mat.polygonOffset = true;
+      mat.polygonOffsetFactor = -2;
+      mat.polygonOffsetUnits = -2;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.name = 'highres-osm-asphalt-roads';
+      group.add(mesh);
+    }
+
+    if (footPos.length > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(footPos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(footUv, 2));
+      geo.computeVertexNormals();
+      const mat = materials.getTexturedToon('granitePlaza', 1, 1, 0xeee9df, { doubleSide: true }).clone();
+      mat.polygonOffset = true;
+      mat.polygonOffsetFactor = -1;
+      mat.polygonOffsetUnits = -1;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.name = 'highres-osm-granite-footpaths';
+      group.add(mesh);
+    }
+
+    if (curbPos.length > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(curbPos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(curbUv, 2));
+      geo.computeVertexNormals();
+      const mat = materials.getTexturedToon('granitePlaza', 1, 1, 0xded9cf, { doubleSide: true });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.name = 'highres-osm-road-curbs';
+      group.add(mesh);
+    }
+
+    if (markPos.length > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(markPos, 3));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, materials.getToon(0xf4f6f9, { doubleSide: true }));
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
+    if (yellowPos.length > 0) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(yellowPos, 3));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, materials.getToon(0xe8be4a, { doubleSide: true }));
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
+    if (manholeSpots.length > 0) {
+      const mhInst = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.42, 0.44, 0.025, 14),
+        materials.getToon(0x474f5b),
+        manholeSpots.length,
+      );
+      mhInst.receiveShadow = true;
+      const dummy = new THREE.Object3D();
+      manholeSpots.forEach(([x, y, z], idx) => {
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        mhInst.setMatrixAt(idx, dummy.matrix);
+      });
+      mhInst.instanceMatrix.needsUpdate = true;
+      group.add(mhInst);
+    }
+  }
+
   // 3. Major Avenue White Dashed Lane Markings (aligned strictly to real curved multi-point OSM corridors!) + Street Lamps & Cones
   const lampSpots: Array<[number, number, number]> = [];
   const coneSpots: Array<[number, number, number]> = [];
@@ -351,12 +791,16 @@ export function buildSportsAndStreets(
         lineCol.push(1, 1, 1, 1, 1, 1);
       }
 
-      // Place anime triple-globe street lamps every 48m along outer roadside curbs (strictly outside buildings & underpass!)
+      // Place anime triple-globe street lamps every 48m along outer roadside curbs (strictly outside buildings, water & underpass!)
       if (i % 3 === 0) {
         const edgeOff = road.widthM * 0.5 + 1.8;
         const lx = road.start[0] + ux * s0 + rx * edgeOff;
         const lz = road.start[1] + uz * s0 + rz * edgeOff;
-        if (!terrain.isInUnderpassCut(lx, lz, 6.0) && !buildings.some((b) => polyContains(b.polygon, lx, lz))) {
+        if (
+          !terrain.isInUnderpassCut(lx, lz, 6.0) &&
+          !hitsWater(lx, lz, 2.6) &&
+          !buildings.some((b) => polyContains(b.polygon, lx, lz))
+        ) {
           lampSpots.push([lx, terrain.heightAt(lx, lz), lz]);
         }
       }
@@ -365,7 +809,11 @@ export function buildSportsAndStreets(
         const edgeOff = road.widthM * 0.44;
         const cx = road.start[0] + ux * s0 - rx * edgeOff;
         const cz = road.start[1] + uz * s0 - rz * edgeOff;
-        if (!terrain.isInUnderpassCut(cx, cz, 6.0) && !buildings.some((b) => polyContains(b.polygon, cx, cz))) {
+        if (
+          !terrain.isInUnderpassCut(cx, cz, 6.0) &&
+          !hitsWater(cx, cz, 1.8) &&
+          !buildings.some((b) => polyContains(b.polygon, cx, cz))
+        ) {
           coneSpots.push([cx, terrain.heightAt(cx, cz), cz]);
         }
       }

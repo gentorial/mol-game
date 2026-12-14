@@ -13,6 +13,7 @@ import { loadCampusAssets } from '@/world/AssetLoader';
 import { buildCampusWorld, type BuiltCampusWorld } from '@/world/CampusBuilder';
 import { PlayerController } from '@/gameplay/PlayerController';
 import { MembranePrototype } from '@/gameplay/MembranePrototype';
+import { MembraneSquadSystem } from '@/gameplay/MembraneSquadSystem';
 import { SkillSystem, type SkillContext } from '@/gameplay/SkillSystem';
 import {
   CLASS_LEVELS,
@@ -54,6 +55,8 @@ export interface MolGameDebugApi {
   triggerPrimary: () => void;
   triggerSecondary: () => void;
   spawnRigidBody: () => void;
+  spawnEbikeSquad: () => void;
+  getSquadState: () => ReturnType<MembraneSquadSystem['getDebugState']>;
   toggleVehicle: () => void;
   getSnapshot: () => HudSnapshot;
   getPerfStats: () => {
@@ -84,6 +87,7 @@ export class GameEngine {
   world: BuiltCampusWorld | null = null;
   player: PlayerController | null = null;
   membranes: MembranePrototype | null = null;
+  squads: MembraneSquadSystem | null = null;
   skills: SkillSystem | null = null;
   schedule: ClassScheduleSystem | null = null;
 
@@ -230,6 +234,16 @@ export class GameEngine {
       this.physics,
       assets.models,
     );
+    this.squads = new MembraneSquadSystem(
+      this.scene,
+      campus.terrain,
+      this.materials,
+      this.membranes,
+      this.audio,
+      assets.models,
+      campus.waterPolys,
+    );
+    this.squads.onNotify = (msg) => this.notify(msg);
     this.skills = new SkillSystem(this.scene, this.membranes, this.physics, this.audio);
     this.schedule = new ClassScheduleSystem(this.scene);
 
@@ -282,6 +296,7 @@ export class GameEngine {
       this.save?.defeatedBossIds ?? [],
       1.0,
     );
+    this.squads.spawnDefaultCampusSquads(campus.buildings, 1.0);
 
     this.player.onToggleWireDebug = () => {
       const next = !this.physics.isDebugVisible();
@@ -301,6 +316,7 @@ export class GameEngine {
     this.player.onInteract = () => this.tryInteract();
     this.player.onWorship = () => this.tryPlayerWorship();
     this.player.onToggleVehicle = () => this.toggleVehicle();
+    this.player.onSpawnSquadAmbush = () => this.spawnSquadAmbush();
     this.player.onToggleMap = () => this.onUiShortcut?.('map');
     this.player.onToggleTranscript = () => this.onUiShortcut?.('transcript');
     this.player.onToggleSettings = () => this.onUiShortcut?.('settings');
@@ -350,6 +366,8 @@ export class GameEngine {
         this.player?.selectBook(2);
         this.triggerPrimaryAction();
       },
+      spawnEbikeSquad: () => this.spawnSquadAmbush(),
+      getSquadState: () => this.squads?.getDebugState() ?? [],
       toggleVehicle: () => this.toggleVehicle(),
       getSnapshot: () => this.buildSnapshot(),
       getPerfStats: () => ({
@@ -442,6 +460,7 @@ export class GameEngine {
       this.save?.defeatedBossIds ?? [],
       1.0,
     );
+    this.squads?.spawnDefaultCampusSquads(this.world.buildings, 1.0);
     this.teleportById(spawnTeleportId, true);
     this.enterPhase('playing');
     this.audio.playUiClick();
@@ -474,6 +493,7 @@ export class GameEngine {
       this.save?.defeatedBossIds ?? [],
       spec.difficultyScale,
     );
+    this.squads?.spawnDefaultCampusSquads(this.world.buildings, spec.difficultyScale);
 
     const startId = overrideStartTpId || spec.startTeleportId;
     this.teleportById(startId, true);
@@ -481,6 +501,13 @@ export class GameEngine {
     this.enterPhase('playing');
     this.audio.playClassBell();
     this.notify(`${spec.title}：${spec.subtitle}`);
+  }
+
+  spawnSquadAmbush(): void {
+    if (!this.squads || !this.player) return;
+    if (this.phase === 'title') this.startFreeRoam();
+    const p = this.physics.getPlayerCenter();
+    this.squads.spawnAmbushInFrontOfPlayer(p, this.player.yaw, 1.0);
   }
 
   advanceNextLevel(): void {
@@ -1032,6 +1059,12 @@ export class GameEngine {
           weightedGpa,
           this.skills?.emField ?? false,
         );
+        this.squads?.update(
+          dt,
+          this.elapsed,
+          focusPos,
+          this.skills?.emField ?? false,
+        );
 
         // Vehicle ramming launches membranes harmlessly (per spec Section 8)
         if (this.player && this.player.vehicle !== 'none') {
@@ -1074,6 +1107,12 @@ export class GameEngine {
         obj.visible = dx * dx + dz * dz <= rad * rad;
       }
     }
+
+    // Animate Shinkai campus lakes & reflecting pools in sync with live sun & horizon sky!
+    this.materials.waterMat.uniforms.uTime.value = this.elapsed;
+    this.materials.waterMat.uniforms.uSunDir.value.copy(this.sky.sunDir);
+    this.materials.waterMat.uniforms.uSunColor.value.copy(this.sky.sunLight.color);
+    this.materials.waterMat.uniforms.uFogColor.value.copy(this.sky.horizonColor);
 
     if (this.physics.isDebugVisible()) {
       this.renderer.render(this.scene, this.camera);
@@ -1191,6 +1230,7 @@ export class GameEngine {
             defeated: boss.defeated,
           }
         : null,
+      activeSquad: this.squads?.getActiveSquadHud(p) ?? null,
       elevatorPanel:
         this.elevatorPanelOpen && this.world?.midDorm6
           ? {

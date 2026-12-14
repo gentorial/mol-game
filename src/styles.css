@@ -699,6 +699,43 @@ body,
   transition: width 0.12s ease;
 }
 
+.squad-alert-banner {
+  min-width: 240px;
+  max-width: 310px;
+  background: rgba(24, 32, 48, 0.9);
+  color: #f8fafc;
+  border: 2px solid #38bdf8;
+  border-radius: 12px;
+  padding: 6px 12px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.34);
+}
+
+.squad-alert-banner.phase-flanker_roll,
+.squad-alert-banner.phase-mech_windup,
+.squad-alert-banner.phase-mech_push_bowl {
+  border-color: #fb923c;
+  background: rgba(44, 24, 16, 0.92);
+}
+
+.squad-alert-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #bae6fd;
+  margin-bottom: 2px;
+}
+
+.squad-alert-banner.phase-mech_windup .squad-alert-head,
+.squad-alert-banner.phase-mech_push_bowl .squad-alert-head {
+  color: #fed7aa;
+}
+
+.squad-alert-phase {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
 /* Live 3D Elevator COP Panel & Ride Status */
 .elev-ride-banner {
   display: flex;
@@ -944,7 +981,7 @@ body,
 
 .toast-banner {
   position: fixed;
-  top: 86px;
+  bottom: 118px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(28, 37, 54, 0.92);

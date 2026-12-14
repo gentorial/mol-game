@@ -326,6 +326,18 @@ export function App() {
                 {hud.fps} FPS · {hud.drawCalls} DC
               </span>
             )}
+            {/* Dynamic 5-Membrane E-Bike Tactical Squad Alert Pill (stacks cleanly below toolbar, zero HUD overlap!) */}
+            {hud.activeSquad && (
+              <div className={`squad-alert-banner phase-${hud.activeSquad.phase}`}>
+                <div className="squad-alert-head">
+                  <strong>{hud.activeSquad.label}</strong>
+                  <span>
+                    存活 {hud.activeSquad.aliveCount}/{hud.activeSquad.totalCount}
+                  </span>
+                </div>
+                <div className="squad-alert-phase">{hud.activeSquad.phaseText}</div>
+              </div>
+            )}
           </div>
 
           {/* Center Contextual Interaction Prompts (ONLY shown when in range!) */}

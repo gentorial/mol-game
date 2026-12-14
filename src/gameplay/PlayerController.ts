@@ -68,6 +68,7 @@ export class PlayerController {
   onInteract?: () => void;
   onWorship?: () => void;
   onToggleVehicle?: () => void;
+  onSpawnSquadAmbush?: () => void;
   onToggleMap?: () => void;
   onToggleTranscript?: () => void;
   onToggleSettings?: () => void;
@@ -273,6 +274,8 @@ export class PlayerController {
       this.onWorship?.();
     } else if (e.code === 'KeyB') {
       this.onToggleVehicle?.();
+    } else if (e.code === 'KeyT') {
+      this.onSpawnSquadAmbush?.();
     } else if (e.code.startsWith('Digit')) {
       const idx = Number(e.code.slice(5)) - 1;
       if (idx >= 0 && idx < SUBJECTS.length) this.selectBook(idx);

@@ -168,13 +168,22 @@ export function buildCampusWorld(
     else buildings.push(inst);
   }
 
-  // 2. Transform environmental polygons
+  // 2. Transform environmental polygons (including ALL 148 real OSM campus lawns, gardens & woods!)
   const waterPolys = normalizeRawFeatures(campusMap.water);
   const roadPolys = normalizeRawFeatures(campusMap.roads);
   const fieldPolys = normalizeRawFeatures(campusMap.fields);
   const plazaPolys = normalizeRawFeatures(campusMap.plaza);
+  const lawnPolys = (campusMap.lawns ?? [])
+    .filter((f) => Array.isArray(f.polygon) && f.polygon.length >= 3)
+    .map((f) => ({
+      id: f.id,
+      name: f.name ?? f.id,
+      type: f.type ?? 'grass',
+      campus: f.campus,
+      polygon: transformPolygon(f.polygon),
+    }));
 
-  // 3. Build Real-GPS 3-Campus Terrain + Yexi Island + Mid AI@USTC Hill + Real OSM Underpass & 488 OSM Roads!
+  // 3. Build Real-GPS 3-Campus Terrain + Yexi Island + Mid AI@USTC Hill + Real OSM Underpass & World-Space Splatting!
   const terrain = new TerrainSystem();
   terrain.build(
     buildings,
@@ -188,6 +197,7 @@ export function buildCampusWorld(
     campusMap.meta,
     osmRoads,
     models,
+    lawnPolys,
   );
   root.add(terrain.group);
 
@@ -242,7 +252,7 @@ export function buildCampusWorld(
   }
 
   // 6d. Photo-accurate bespoke USTC signature landmarks (Blender 5.3 hero GLBs + vr.shouxi360 verified!)
-  const signatures = buildSignatureLandmarks(buildings, plazaPolys, terrain, materials, physics, models, osmRoads);
+  const signatures = buildSignatureLandmarks(buildings, plazaPolys, terrain, materials, physics, models, osmRoads, waterPolys);
   root.add(signatures.group);
   teleports.push(...signatures.teleports);
 
@@ -265,7 +275,7 @@ export function buildCampusWorld(
   root.add(nature.group);
   teleports.push(nature.yexiPavilionTeleport);
 
-  const sports = buildSportsAndStreets(buildings, fieldPolys, roadPolys, terrain, materials, models, campusMap.meta, osmRoads);
+  const sports = buildSportsAndStreets(buildings, fieldPolys, roadPolys, terrain, materials, models, campusMap.meta, osmRoads, waterPolys);
   root.add(sports.group);
   if (sports.eastTrackTeleport) teleports.push(sports.eastTrackTeleport);
 
@@ -276,6 +286,7 @@ export function buildCampusWorld(
     roadPolys,
     fieldPolys,
     plazaPolys,
+    lawnPolys,
     terrain,
     materials,
     models,
@@ -405,6 +416,22 @@ function buildWaterAndBridges(
   const waterGroup = new THREE.Group();
   waterGroup.name = 'campus-water';
 
+  const rimPos: number[] = [];
+  const rimUv: number[] = [];
+  const pushQuad = (
+    p0: [number, number, number],
+    p1: [number, number, number],
+    p2: [number, number, number],
+    p3: [number, number, number],
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+  ) => {
+    rimPos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);
+    rimUv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+
   for (const w of waterPolys) {
     if (w.polygon.length < 3) continue;
     const level = terrain.waterLevels.get(w.id) ?? -0.25;
@@ -414,13 +441,54 @@ function buildWaterAndBridges(
 
     const geo = new THREE.ShapeGeometry(shape);
     geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(
-      geo,
-      materials.getToon(ANIME_PALETTE.water, { doubleSide: true, transparent: true, opacity: 0.84 }),
-    );
+    const mesh = new THREE.Mesh(geo, materials.waterMat);
     mesh.position.y = level;
-    mesh.receiveShadow = true;
     waterGroup.add(mesh);
+
+    // Crisp architectural granite stone coping rim framing every shallow campus courtyard reflecting pool!
+    if (terrain.courtyardPonds.has(w.id)) {
+      const poly = w.polygon;
+      const n = poly.length;
+      const topY = level + 0.16;
+      const botY = level - 0.14;
+      const rimHalf = 0.24;
+      let distAcc = 0;
+      for (let i = 0; i < n; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % n];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 0.25) continue;
+        const nx = -dz / len;
+        const nz = dx / len;
+        const aIn: [number, number] = [a[0] - nx * rimHalf, a[1] - nz * rimHalf];
+        const aOut: [number, number] = [a[0] + nx * rimHalf, a[1] + nz * rimHalf];
+        const bOut: [number, number] = [b[0] + nx * rimHalf, b[1] + nz * rimHalf];
+        const bIn: [number, number] = [b[0] - nx * rimHalf, b[1] - nz * rimHalf];
+        const v0 = distAcc / 2.2;
+        const v1 = (distAcc + len) / 2.2;
+        pushQuad([aIn[0], topY, aIn[1]], [aOut[0], topY, aOut[1]], [bOut[0], topY, bOut[1]], [bIn[0], topY, bIn[1]], 0, v0, 0.25, v1);
+        pushQuad([aOut[0], botY, aOut[1]], [aOut[0], topY, aOut[1]], [bOut[0], topY, bOut[1]], [bOut[0], botY, bOut[1]], 0, v0, 0.14, v1);
+        pushQuad([aIn[0], topY, aIn[1]], [aIn[0], botY, aIn[1]], [bIn[0], botY, bIn[1]], [bIn[0], topY, bIn[1]], 0, v0, 0.14, v1);
+        distAcc += len;
+      }
+    }
+  }
+
+  if (rimPos.length > 0) {
+    const rimGeo = new THREE.BufferGeometry();
+    rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+    rimGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rimUv, 2));
+    rimGeo.computeVertexNormals();
+    const rimMesh = new THREE.Mesh(
+      rimGeo,
+      materials.getTexturedToon('granitePlaza', 1, 1, 0xe4dfd6, { doubleSide: true }),
+    );
+    rimMesh.receiveShadow = true;
+    rimMesh.castShadow = true;
+    rimMesh.name = 'courtyard-pond-granite-rims';
+    waterGroup.add(rimMesh);
   }
 
   // Real Yexi Lake multi-angle zig-zag wooden bridge (九曲桥) linking east shore to real OSM island & 一心亭!
@@ -615,8 +683,15 @@ function isPointNearPolygon(poly: Point2[], x: number, z: number, margin: number
 function isPointNearOsmRoad(osmRoads: OsmRoadsData | undefined, x: number, z: number, extraPad: number): boolean {
   if (!osmRoads?.roads?.length) return false;
   for (const r of osmRoads.roads) {
-    if (r.isTunnel || r.isBridge) continue;
-    const hw = r.widthM * 0.5 + extraPad;
+    if (r.isTunnel || (r.isBridge && r.layer >= 1)) continue;
+    const isFoot =
+      r.highway === 'footway' ||
+      r.highway === 'path' ||
+      r.highway === 'steps' ||
+      r.highway === 'pedestrian' ||
+      r.highway === 'cycleway';
+    const w = isFoot ? Math.max(2.4, Math.min(4.8, r.widthM)) : Math.max(4.6, r.widthM);
+    const hw = w * 0.5 + extraPad;
     for (let i = 0; i < r.points.length - 1; i++) {
       const a = r.points[i];
       const b = r.points[i + 1];
@@ -638,8 +713,11 @@ function isPointNearOsmRoad(osmRoads: OsmRoadsData | undefined, x: number, z: nu
 }
 
 /**
- * Deterministic anime campus trees & hedges using High-Poly Blender GLBs + InstancedMesh for silky 60 FPS!
- * Strictly excludes buildings, roads, athletic tracks/fields, sports courts, water bodies & Guo Moruo Plaza!
+ * Lush, Real-Campus-Plan USTC Foliage & Street Lamps using High-Poly Blender GLBs + GPU InstancedMesh (~6 draw calls!):
+ *  1. Rhythmic Avenue Boulevard Trees (法桐/水杉/樱花行道树) lining BOTH sides of every campus avenue + street lamps
+ *  2. Authentic Park & Wood Groves populating ALL 148 real OSM manicured lawns, gardens & woods
+ *  3. Trimmed evergreen hedges & anime flowerbeds framing plazas & lawn borders
+ * Strictly excludes buildings, roads, intersections, athletic tracks/fields, courts, water bodies & Guo Moruo Plaza!
  */
 function buildAnimePlantings(
   root: THREE.Group,
@@ -648,38 +726,62 @@ function buildAnimePlantings(
   roadPolys: Array<{ id: string; name: string; polygon: Point2[] }>,
   fieldPolys: Array<{ id: string; name: string; polygon: Point2[] }>,
   plazaPolys: Array<{ id: string; name: string; polygon: Point2[] }>,
+  lawnPolys: Array<{ id: string; name: string; type?: string; campus?: string; polygon: Point2[] }>,
   terrain: TerrainSystem,
   materials: ToonMaterials,
   models?: HighPolyModelMap,
   campusMeta?: CampusMapData['meta'],
   osmRoads?: OsmRoadsData,
 ): void {
-  const spots: Array<{ x: number; y: number; z: number; scale: number; isBush: boolean }> = [];
   let seed = 19580920;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  // Sample campus greenery strictly inside real GPS West / Mid / East campus bounding boxes!
-  const worldRanges: Array<[number, number, number, number, Point2[] | undefined]> = [
-    [-1035, -268, -470, 220, campusMeta?.campus_bounds?.west],
-    [-236, 360, -495, -25, campusMeta?.campus_bounds?.mid],
-    [262, 985, -502, 500, campusMeta?.campus_bounds?.east],
-  ];
+  const campusPolys = [
+    campusMeta?.campus_bounds?.west,
+    campusMeta?.campus_bounds?.mid,
+    campusMeta?.campus_bounds?.east,
+  ].filter((p): p is Point2[] => Boolean(p && p.length >= 3));
+
+  const isInsideAnyCampus = (x: number, z: number): boolean =>
+    campusPolys.length === 0 || campusPolys.some((poly) => polyContains(poly, x, z));
 
   const courts = campusMeta?.courts ?? [];
-  const isBlocked = (x: number, z: number): boolean => {
+  // Exclude Teach 3A/3B custom 42m asphalt entrance plaza (Teach3Builder.ts) so ZERO trees/hedges/lamps sit on its asphalt!
+  const t3a = buildings.find((b) => b.id === 'teach3a');
+  const t3b = buildings.find((b) => b.id === 'teach3b');
+  const t3Forecourt =
+    t3a || t3b
+      ? {
+          minx: Math.min(t3a?.bbox.minx ?? Infinity, t3b?.bbox.minx ?? Infinity) - 12,
+          maxx: Math.max(t3a?.bbox.maxx ?? -Infinity, t3b?.bbox.maxx ?? -Infinity) + 18,
+          minz: Math.min(t3a?.bbox.maxz ?? Infinity, t3b?.bbox.maxz ?? Infinity) - 26,
+          maxz: Math.max(t3a?.bbox.maxz ?? -Infinity, t3b?.bbox.maxz ?? -Infinity) + 28,
+        }
+      : null;
+
+  const isBlocked = (x: number, z: number, roadClearPad = 2.4): boolean => {
     if (terrain.isInUnderpassCut(x, z, 8.0)) return true;
     if (isInMidDormPavilionZone(x, z, 2.5)) return true;
+    if (
+      t3Forecourt &&
+      x >= t3Forecourt.minx &&
+      x <= t3Forecourt.maxx &&
+      z >= t3Forecourt.minz &&
+      z <= t3Forecourt.maxz
+    ) {
+      return true;
+    }
     for (const b of buildings) {
-      if (x >= b.bbox.minx - 4.8 && x <= b.bbox.maxx + 4.8 && z >= b.bbox.minz - 4.8 && z <= b.bbox.maxz + 4.8) {
+      if (x >= b.bbox.minx - 4.4 && x <= b.bbox.maxx + 4.4 && z >= b.bbox.minz - 4.4 && z <= b.bbox.maxz + 4.4) {
         if (polyContains(b.polygon, x, z)) return true;
         if (
-          x >= b.bbox.minx - 2.2 &&
-          x <= b.bbox.maxx + 2.2 &&
-          z >= b.bbox.minz - 2.2 &&
-          z <= b.bbox.maxz + 2.2 &&
+          x >= b.bbox.minx - 2.0 &&
+          x <= b.bbox.maxx + 2.0 &&
+          z >= b.bbox.minz - 2.0 &&
+          z <= b.bbox.maxz + 2.0 &&
           (b.hasInterior || SIGNATURE_CUSTOM_IDS.has(b.id) || isInstancedEastDormHero(b))
         ) {
           return true;
@@ -687,7 +789,7 @@ function buildAnimePlantings(
       }
     }
     for (const w of waterPolys) {
-      if (isPointNearPolygon(w.polygon, x, z, 2.2)) return true;
+      if (isPointNearPolygon(w.polygon, x, z, 2.4)) return true;
     }
     for (const r of roadPolys) {
       if (polyContains(r.polygon, x, z)) return true;
@@ -708,99 +810,260 @@ function buildAnimePlantings(
     for (const c of courts) {
       if (isPointNearPolygon(c.polygon, x, z, 3.5)) return true;
     }
-    if (isPointNearOsmRoad(osmRoads, x, z, 3.2)) return true;
+    if (isPointNearOsmRoad(osmRoads, x, z, roadClearPad)) return true;
     return false;
   };
 
-  for (const [x0, x1, z0, z1, boundPoly] of worldRanges) {
-    for (let k = 0; k < 240; k++) {
+  // Spatial hash grid for crisp natural tree spacing (ZERO overlapping trunks or canopies!)
+  const cellSz = 8.0;
+  const treeGrid = new Map<string, Array<[number, number]>>();
+  const canPlaceTree = (x: number, z: number, minDist: number): boolean => {
+    const cx = Math.floor(x / cellSz);
+    const cz = Math.floor(z / cellSz);
+    const d2 = minDist * minDist;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const bucket = treeGrid.get(`${cx + dx},${cz + dz}`);
+        if (!bucket) continue;
+        for (const [bx, bz] of bucket) {
+          if ((x - bx) * (x - bx) + (z - bz) * (z - bz) < d2) return false;
+        }
+      }
+    }
+    return true;
+  };
+  const registerTree = (x: number, z: number) => {
+    const key = `${Math.floor(x / cellSz)},${Math.floor(z / cellSz)}`;
+    let bucket = treeGrid.get(key);
+    if (!bucket) {
+      bucket = [];
+      treeGrid.set(key, bucket);
+    }
+    bucket.push([x, z]);
+  };
+
+  type TreeKind = 'deciduous' | 'metasequoia' | 'sakura';
+  const deciduous: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  const metasequoia: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  const sakura: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  const hedges: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  const flowerbeds: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+  const campusLamps: Array<{ pos: [number, number, number]; rotY: number; scale: number }> = [];
+
+  const addTree = (x: number, z: number, kind: TreeKind, scale: number) => {
+    registerTree(x, z);
+    const y = terrain.heightAt(x, z) - 0.1;
+    const entry = { pos: [x, y, z] as [number, number, number], rotY: rand() * Math.PI * 2, scale };
+    if (kind === 'metasequoia') metasequoia.push(entry);
+    else if (kind === 'sakura') sakura.push(entry);
+    else deciduous.push(entry);
+  };
+
+  // 1. RHYTHMIC AVENUE BOULEVARD TREES & CAMPUS STREET LAMPS lining BOTH sides of every campus avenue!
+  if (osmRoads?.roads?.length) {
+    let lampAccum = 0;
+    for (const r of osmRoads.roads) {
+      if (r.isTunnel || (r.isBridge && r.layer >= 1) || r.points.length < 2) continue;
+      const isCampusRoad =
+        r.highway === 'residential' ||
+        r.highway === 'service' ||
+        r.highway === 'tertiary' ||
+        r.highway === 'unclassified';
+      if (!isCampusRoad) continue;
+
+      const hw = Math.max(4.6, r.widthM) * 0.5;
+      const treeOff = hw + 2.85;
+      const lampOff = hw + 1.15;
+      let segAccum = 6.0;
+
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const a = r.points[i];
+        const b = r.points[i + 1];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 1.0) continue;
+        const ux = dx / len;
+        const uz = dz / len;
+        const nx = -uz;
+        const nz = ux;
+        const yaw = Math.atan2(ux, uz);
+
+        for (let s = 4.0; s < len - 3.0; s += 13.5) {
+          const px = a[0] + ux * s;
+          const pz = a[1] + uz * s;
+          if (!isInsideAnyCampus(px, pz)) continue;
+
+          for (const side of [-1, 1] as const) {
+            const tx = px + nx * side * treeOff;
+            const tz = pz + nz * side * treeOff;
+            if (!isInsideAnyCampus(tx, tz)) continue;
+            if (!canPlaceTree(tx, tz, 8.2)) continue;
+            if (isBlocked(tx, tz, 1.8)) continue;
+
+            // Scenic cherry-blossom & metasequoia highlights near Yexi Lake / Yuquan / West Library!
+            const roll = rand();
+            const nearScenic = (tx < -460 && tx > -790 && tz < -140) || (tx > 555 && tx < 650 && tz < -260);
+            const kind: TreeKind =
+              nearScenic && roll < 0.24 ? 'sakura' : roll < 0.14 ? 'metasequoia' : 'deciduous';
+            const scale = kind === 'metasequoia' ? 0.88 + rand() * 0.30 : 1.05 + rand() * 0.42;
+            addTree(tx, tz, kind, scale);
+          }
+
+          lampAccum += 13.5;
+          if (lampAccum >= 38.0 && campusLamps.length < 220) {
+            lampAccum = 0;
+            const side = campusLamps.length % 2 === 0 ? 1 : -1;
+            const lx = px + nx * side * lampOff;
+            const lz = pz + nz * side * lampOff;
+            if (isInsideAnyCampus(lx, lz) && !isBlocked(lx, lz, 0.72)) {
+              campusLamps.push({
+                pos: [lx, terrain.heightAt(lx, lz), lz],
+                rotY: yaw + (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5),
+                scale: 0.96,
+              });
+            }
+          }
+          segAccum += 13.5;
+        }
+      }
+      void segAccum;
+    }
+  }
+
+  // 2. REAL OSM PARKS, WOODS, GARDENS & MANICURED LAWNS (all 148 real campus green polygons!)
+  for (const lawn of lawnPolys) {
+    const bb = polyBBox(lawn.polygon);
+    const isWood = lawn.type === 'wood';
+    const isGarden = lawn.type === 'garden';
+    const step = isWood ? 8.8 : isGarden ? 11.5 : 13.5;
+    const minDist = isWood ? 6.5 : 8.5;
+
+    for (let x = bb.minx + step * 0.4; x <= bb.maxx - step * 0.3; x += step) {
+      for (let z = bb.minz + step * 0.4; z <= bb.maxz - step * 0.3; z += step) {
+        const jx = x + (rand() - 0.5) * step * 0.65;
+        const jz = z + (rand() - 0.5) * step * 0.65;
+        if (!polyContains(lawn.polygon, jx, jz)) continue;
+        if (isBlocked(jx, jz, 2.2)) continue;
+
+        const r = rand();
+        if (r < (isWood ? 0.88 : isGarden ? 0.58 : 0.48)) {
+          if (canPlaceTree(jx, jz, minDist)) {
+            const kind: TreeKind =
+              isGarden && rand() < 0.38
+                ? 'sakura'
+                : isWood && rand() < 0.32
+                  ? 'metasequoia'
+                  : rand() < 0.08
+                    ? 'sakura'
+                    : 'deciduous';
+            const scale = kind === 'metasequoia' ? 0.85 + rand() * 0.36 : 0.96 + rand() * 0.52;
+            addTree(jx, jz, kind, scale);
+          }
+        } else if (r < 0.72 && hedges.length < 480) {
+          hedges.push({
+            pos: [jx, terrain.heightAt(jx, jz) - 0.04, jz],
+            rotY: rand() * Math.PI,
+            scale: 0.92 + rand() * 0.45,
+          });
+        } else if (r < 0.84 && flowerbeds.length < 180) {
+          flowerbeds.push({
+            pos: [jx, terrain.heightAt(jx, jz) - 0.02, jz],
+            rotY: rand() * Math.PI,
+            scale: 0.85 + rand() * 0.35,
+          });
+        }
+      }
+    }
+  }
+
+  // 3. LUSH MID & EAST CAMPUS OPEN LAWN GROVES (where OSM mapped fewer individual lawn islands!)
+  const openRanges: Array<[number, number, number, number, Point2[] | undefined, number]> = [
+    [-236, 360, -495, -25, campusMeta?.campus_bounds?.mid, 520],
+    [262, 985, -502, 500, campusMeta?.campus_bounds?.east, 860],
+  ];
+  for (const [x0, x1, z0, z1, boundPoly, count] of openRanges) {
+    for (let k = 0; k < count; k++) {
       const wx = x0 + rand() * (x1 - x0);
       const wz = z0 + rand() * (z1 - z0);
       if (boundPoly && boundPoly.length >= 3 && !polyContains(boundPoly, wx, wz)) continue;
-      if (isBlocked(wx, wz)) continue;
-      spots.push({
-        x: wx,
-        y: terrain.heightAt(wx, wz),
-        z: wz,
-        scale: 0.78 + rand() * 0.55,
-        isBush: rand() < 0.25,
-      });
+      if (isBlocked(wx, wz, 2.6)) continue;
+
+      const roll = rand();
+      if (roll < 0.74) {
+        if (!canPlaceTree(wx, wz, 9.8)) continue;
+        const kind: TreeKind = roll < 0.12 ? 'metasequoia' : roll < 0.18 ? 'sakura' : 'deciduous';
+        const scale = kind === 'metasequoia' ? 0.85 + rand() * 0.32 : 0.96 + rand() * 0.50;
+        addTree(wx, wz, kind, scale);
+      } else if (roll < 0.92 && hedges.length < 560) {
+        hedges.push({
+          pos: [wx, terrain.heightAt(wx, wz) - 0.04, wz],
+          rotY: rand() * Math.PI,
+          scale: 0.90 + rand() * 0.42,
+        });
+      } else if (flowerbeds.length < 220) {
+        flowerbeds.push({
+          pos: [wx, terrain.heightAt(wx, wz) - 0.02, wz],
+          rotY: rand() * Math.PI,
+          scale: 0.85 + rand() * 0.35,
+        });
+      }
     }
   }
 
-  const trees = spots.filter((s) => !s.isBush);
-  const bushes = spots.filter((s) => s.isBush);
-
-  if (trees.length > 0) {
-    const treeModel = models?.get('tree_deciduous');
-    if (treeModel) {
-      root.add(
-        ModelLoader.createInstancedFromGroup(
-          treeModel,
-          trees.map((t, i) => ({
-            pos: [t.x, t.y - 0.08, t.z] as [number, number, number],
-            rotY: (i * 1.93) % (Math.PI * 2),
-            scale: t.scale * 1.15,
-          })),
-        ),
-      );
-    } else {
-      const trunkMesh = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6),
-        materials.getToon(ANIME_PALETTE.treeTrunk),
-        trees.length,
-      );
-      const crownMesh = new THREE.InstancedMesh(
-        new THREE.IcosahedronGeometry(2.15, 1),
-        materials.getToon(ANIME_PALETTE.treeLeaf1),
-        trees.length,
-      );
-      crownMesh.castShadow = true;
-      const dummy = new THREE.Object3D();
-      trees.forEach((t, i) => {
-        dummy.position.set(t.x, t.y + 1.6 * t.scale, t.z);
-        dummy.scale.set(t.scale, t.scale, t.scale);
-        dummy.updateMatrix();
-        trunkMesh.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(t.x, t.y + 4.1 * t.scale, t.z);
-        dummy.scale.set(t.scale * 1.15, t.scale * 0.95, t.scale * 1.15);
-        dummy.updateMatrix();
-        crownMesh.setMatrixAt(i, dummy.matrix);
-      });
-      root.add(trunkMesh, crownMesh);
-    }
+  // Emit all foliage & campus street lamps via ultra-fast GPU InstancedMesh (~6 draw calls total!)
+  const decModel = models?.get('tree_deciduous');
+  if (deciduous.length > 0 && decModel) {
+    root.add(ModelLoader.createInstancedFromGroup(decModel, deciduous));
+  } else if (deciduous.length > 0) {
+    const trunkMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.18, 0.28, 3.2, 6),
+      materials.getToon(ANIME_PALETTE.treeTrunk),
+      deciduous.length,
+    );
+    const crownMesh = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(2.15, 1),
+      materials.getToon(ANIME_PALETTE.treeLeaf1),
+      deciduous.length,
+    );
+    crownMesh.castShadow = true;
+    const dummy = new THREE.Object3D();
+    deciduous.forEach((t, i) => {
+      dummy.position.set(t.pos[0], t.pos[1] + 1.6 * t.scale, t.pos[2]);
+      dummy.scale.set(t.scale, t.scale, t.scale);
+      dummy.updateMatrix();
+      trunkMesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(t.pos[0], t.pos[1] + 4.1 * t.scale, t.pos[2]);
+      dummy.scale.set(t.scale * 1.15, t.scale * 0.95, t.scale * 1.15);
+      dummy.updateMatrix();
+      crownMesh.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(trunkMesh, crownMesh);
   }
 
-  if (bushes.length > 0) {
-    const hedgeModel = models?.get('hedge_trimmed');
-    if (hedgeModel) {
-      root.add(
-        ModelLoader.createInstancedFromGroup(
-          hedgeModel,
-          bushes.map((b, i) => ({
-            pos: [b.x, b.y - 0.04, b.z] as [number, number, number],
-            rotY: (i * 0.73) % Math.PI,
-            scale: b.scale * 1.05,
-          })),
-        ),
-      );
-    } else {
-      const bushMesh = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(2.4, 1.15, 1.35),
-        materials.getToon(ANIME_PALETTE.bushBrown),
-        bushes.length,
-      );
-      const dummy = new THREE.Object3D();
-      bushes.forEach((b, i) => {
-        dummy.position.set(b.x, b.y + 0.55, b.z);
-        dummy.rotation.set(0, (i * 0.73) % Math.PI, 0);
-        dummy.scale.set(b.scale, b.scale, b.scale);
-        dummy.updateMatrix();
-        bushMesh.setMatrixAt(i, dummy.matrix);
-      });
-      root.add(bushMesh);
-    }
+  const metaModel = models?.get('tree_metasequoia');
+  if (metasequoia.length > 0 && metaModel) {
+    root.add(ModelLoader.createInstancedFromGroup(metaModel, metasequoia));
+  }
+
+  const sakuraModel = models?.get('tree_sakura');
+  if (sakura.length > 0 && sakuraModel) {
+    root.add(ModelLoader.createInstancedFromGroup(sakuraModel, sakura));
+  }
+
+  const hedgeModel = models?.get('hedge_trimmed');
+  if (hedges.length > 0 && hedgeModel) {
+    root.add(ModelLoader.createInstancedFromGroup(hedgeModel, hedges));
+  }
+
+  const flowerModel = models?.get('flowerbed_anime');
+  if (flowerbeds.length > 0 && flowerModel) {
+    root.add(ModelLoader.createInstancedFromGroup(flowerModel, flowerbeds));
+  }
+
+  const lampModel = models?.get('street_lamp_ustc');
+  if (campusLamps.length > 0 && lampModel) {
+    root.add(ModelLoader.createInstancedFromGroup(lampModel, campusLamps));
   }
 }
 
