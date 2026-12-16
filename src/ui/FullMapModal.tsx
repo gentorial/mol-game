@@ -110,13 +110,13 @@ export function FullMapModal({
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const [label, wx] of [
-      ['西校区 (West)', -660],
-      ['中校区 (Mid)', 65],
-      ['东校区 (East)', 650],
+      ['西校区', -660],
+      ['中校区', 65],
+      ['东校区', 650],
     ] as const) {
       const lx = sx(wx);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
-      ctx.fillRect(lx - 52, 9, 104, 22);
+      ctx.fillRect(lx - 32, 9, 64, 22);
       ctx.fillStyle = '#232d3e';
       ctx.fillText(label, lx, 20);
     }
@@ -155,8 +155,7 @@ export function FullMapModal({
       <div className="rpg-modal map-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2>USTC 三校区全景地图 & 校车快传</h2>
-            <p className="modal-sub">橙红色建筑支持无缝进入室内，点击右侧地标即可快速抵达</p>
+            <h2>校园地图</h2>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose}>
             ✕
@@ -167,10 +166,10 @@ export function FullMapModal({
           <div className="map-canvas-pane">
             <canvas ref={canvasRef} width={680} height={360} />
             <div className="map-legend-row">
-              <span><i className="leg-dot player" />你的位置</span>
-              <span><i className="leg-dot quest" />当前赶课目标</span>
-              <span><i className="leg-dot enterable" />无缝可进入室内</span>
-              <span><i className="leg-dot normal" />校园地标建筑</span>
+              <span><i className="leg-dot player" />位置</span>
+              <span><i className="leg-dot quest" />目标</span>
+              <span><i className="leg-dot enterable" />可进室内</span>
+              <span><i className="leg-dot normal" />建筑</span>
             </div>
           </div>
 
@@ -203,7 +202,6 @@ export function FullMapModal({
                   </span>
                   <div className="pin-text">
                     <strong>{tp.label}</strong>
-                    {tp.note && <small>{tp.note}</small>}
                   </div>
                 </button>
               ))}

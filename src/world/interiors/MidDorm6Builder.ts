@@ -1088,7 +1088,7 @@ export function buildMidDorm6(
 
   const spawnRoom1114: TeleportLocation = {
     id: 'mid_dorm6_1114',
-    label: '中区六号楼 1114 宿舍（实景平面）',
+    label: '中区六号楼 1114',
     campus: 'mid',
     x: (room14Span.x0 + room14Span.x1) * 0.5,
     y: f11Y + 0.08,
@@ -1099,7 +1099,7 @@ export function buildMidDorm6(
 
   const lobbyEntrance: TeleportLocation = {
     id: 'mid_dorm6_1f',
-    label: '中区 5/6 号楼 矮楼出入口（1F→楼梯→2F连廊→6#2F）',
+    label: '中区六号楼入口',
     campus: 'mid',
     x: pavX0 - 11.5,
     y: baseY + 0.18,

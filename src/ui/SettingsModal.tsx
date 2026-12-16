@@ -47,8 +47,7 @@ export function SettingsModal({
       <div className="rpg-modal settings-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2>游戏设置与暂停菜单</h2>
-            <p className="modal-sub">随时调节画质与操控手感，流畅冲刺 60+ FPS</p>
+            <h2>设置</h2>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose}>
             ✕
@@ -56,13 +55,13 @@ export function SettingsModal({
         </div>
 
         <div className="settings-section">
-          <label className="setting-label">画面预设（性能与画质平衡）</label>
+          <label className="setting-label">画质</label>
           <div className="seg-group">
             {(
               [
-                { id: 'high', label: '高画质', desc: '全分辨率 + 阴影 + 动漫描边' },
-                { id: 'balanced', label: '均衡（推荐）', desc: '0.75× 描边缓冲 + 60 FPS' },
-                { id: 'fast', label: '极速 60+', desc: '关闭后处理阴影，核显/移动端满帧' },
+                { id: 'high', label: '高' },
+                { id: 'balanced', label: '中' },
+                { id: 'fast', label: '低' },
               ] as const
             ).map((opt) => (
               <button
@@ -72,21 +71,20 @@ export function SettingsModal({
                 onClick={() => setQuality(opt.id)}
               >
                 <strong>{opt.label}</strong>
-                <small>{opt.desc}</small>
               </button>
             ))}
           </div>
         </div>
 
         <div className="settings-row">
-          <label className="setting-label">音效与音量</label>
+          <label className="setting-label">音量</label>
           <div className="slider-inline">
             <button
               type="button"
               className="mini-toggle"
               onClick={() => onUpdateSettings({ ...settings, muted: !settings.muted })}
             >
-              {settings.muted ? '🔇 已静音' : '🔊 开启'}
+              {settings.muted ? '🔇' : '🔊'}
             </button>
             <input
               type="range"
@@ -102,7 +100,7 @@ export function SettingsModal({
         </div>
 
         <div className="settings-row">
-          <label className="setting-label">视角灵敏度 ({settings.sensitivity.toFixed(1)}×)</label>
+          <label className="setting-label">灵敏度 {settings.sensitivity.toFixed(1)}×</label>
           <input
             type="range"
             min={0.4}
@@ -114,11 +112,10 @@ export function SettingsModal({
         </div>
 
         <div className="controls-cheatsheet">
-          <span><b>WASD / Shift / Space</b> 移动冲刺跳跃</span>
-          <span><b>1-8 / 左键 / G</b> 切换并施放课本技能</span>
-          <span><b>R / 右键</b> 3.7 进阶技能 / 冷热切换</span>
-          <span><b>E / Q / B / T</b> 互动签到 · 膜拜 · 骑车 · 五膜电驴突击</span>
-          <span><b>M / Tab / Esc</b> 全图快传 · 成绩单 · 菜单</span>
+          <span><b>WASD / Shift / Space</b> 移动 · 冲刺 · 跳跃</span>
+          <span><b>1-8 / 左键 / R</b> 课本技能</span>
+          <span><b>E / Q / B</b> 互动 · 膜拜 · 骑车</span>
+          <span><b>M / Tab / Esc</b> 地图 · 成绩单 · 菜单</span>
         </div>
 
         <div className="dev-accordion">
@@ -127,7 +124,7 @@ export function SettingsModal({
             className="dev-acc-toggle"
             onClick={() => setDevOpen((v) => !v)}
           >
-            <span>高级调试工具（物理线框 / 飞行 / 帧率显示）</span>
+            <span>调试工具</span>
             <span>{devOpen ? '▲' : '▼'}</span>
           </button>
           {devOpen && (

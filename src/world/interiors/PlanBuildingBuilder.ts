@@ -235,7 +235,7 @@ export function buildPlanBuilding(
 
   let entranceLoc: TeleportLocation = {
     id: `enter_${building.id}`,
-    label: `${building.name}（无缝室内）`,
+    label: building.name,
     campus: building.campus,
     x: bbb.cx,
     y: baseY + 0.15,
@@ -479,7 +479,7 @@ export function buildPlanBuilding(
 
         entranceLoc = {
           id: `enter_${building.id}`,
-          label: `${building.name}（${totalFloors}F 无缝室内）`,
+          label: building.name,
           campus: building.campus,
           x: mx + nx * 5.8,
           y: baseY - 0.12,
@@ -780,8 +780,8 @@ export function buildPlanBuilding(
       builder.addRoomSign(courtCx, y0 + 5.8, courtCz, '中区综合体育馆 · 主场篮球馆', '#24456e');
     }
 
-    // Top roof slab (SKIP flat slab on Mid Gym when Blender 4-petal hyperbolic roof hero is loaded so ZERO clipping!)
-    if (f === totalFloors - 1 && !(isGym && models?.has('mid_gym_roof_hero'))) {
+    // Top roof slab (SKIP flat slab on Mid Gym only when legacy 4-petal roof hero is visible without V21 shell)
+    if (f === totalFloors - 1 && !(isGym && models?.has('mid_gym_roof_hero') && !models?.has('v21_shell_mid_gym'))) {
       builder.addPolySlab(
         outerWorld,
         y1 + 0.28,

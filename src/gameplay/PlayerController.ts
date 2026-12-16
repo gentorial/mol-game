@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
-import { SUBJECTS } from '@/gameplay/GameData';
+import { SUBJECTS, calcElectromagnetismEvolution } from '@/gameplay/GameData';
 import { ToonMaterials } from '@/render/ToonMaterials';
 
 export type VehicleMode = 'none' | 'bike' | 'ebike';
@@ -32,6 +32,7 @@ export class PlayerController {
   activeBookIndex = 2; // Default Mechanics
   vehicle: VehicleMode = 'none';
   emLevitate = false;
+  emGpa = 1.5;
   speedMultiplier = 1.0;
 
   private readonly keys = new Set<string>();
@@ -442,19 +443,20 @@ export class PlayerController {
       this.isMovingFlag = delta.lengthSq() > 1e-6;
       this.lastMoveSpeed = flySpeed;
     } else {
+      const emEvo = this.emLevitate ? calcElectromagnetismEvolution(this.emGpa) : null;
       let baseSpeed = sprint ? 9.8 : 5.8;
       if (this.vehicle === 'bike') baseSpeed = sprint ? 15.5 : 12.2;
       else if (this.vehicle === 'ebike') baseSpeed = sprint ? 21.0 : 16.8;
-      else if (this.emLevitate) baseSpeed = sprint ? 16.5 : 12.0;
+      else if (emEvo) baseSpeed = sprint ? emEvo.sprintSpeed : emEvo.walkSpeed;
 
       baseSpeed *= this.speedMultiplier;
 
-      if (this.emLevitate) {
-        // Smooth inertial glide for Electromagnetism textbook!
+      if (this.emLevitate && emEvo) {
+        // Smooth inertial glide evolving with Electromagnetism GPA!
         const targetVx = move.x * baseSpeed;
         const targetVz = move.z * baseSpeed;
-        this.horizVel.x = THREE.MathUtils.lerp(this.horizVel.x, targetVx, Math.min(1, dt * 2.4));
-        this.horizVel.z = THREE.MathUtils.lerp(this.horizVel.z, targetVz, Math.min(1, dt * 2.4));
+        this.horizVel.x = THREE.MathUtils.lerp(this.horizVel.x, targetVx, Math.min(1, dt * emEvo.responsiveness));
+        this.horizVel.z = THREE.MathUtils.lerp(this.horizVel.z, targetVz, Math.min(1, dt * emEvo.responsiveness));
         const wantsUp = this.keys.has('Space') || this.virtualJumpQueued;
         const wantsDown = this.keys.has('ControlLeft') || this.keys.has('KeyC');
         const targetVy = wantsUp ? 4.8 : wantsDown ? -4.2 : Math.sin(elapsed * 2.4) * 0.45;

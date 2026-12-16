@@ -354,7 +354,7 @@ export function buildCafe1958(
     group,
     entrance: {
       id: 'east_cafe_1958',
-      label: '东区 USTC1958 咖啡馆（全室内）',
+      label: '东区 1958 咖啡馆',
       campus: 'east',
       x: ex,
       y: terrain.heightAt(ex, ez) + 0.18,

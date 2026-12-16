@@ -1,0 +1,6313 @@
+{
+  "version": "V21",
+  "affine": {
+    "ax": 0.999094,
+    "bx": -18.901,
+    "az": 1.000091,
+    "bz": -0.035
+  },
+  "packs": {
+    "v21_east_grandstand": {
+      "id": "v21_east_grandstand",
+      "url": "/models/v21/v21_east_grandstand.glb",
+      "glb_kb": 973.1,
+      "faces": 69762,
+      "nodes": [
+        {
+          "v21_center": [
+            370.73,
+            -64.3
+          ],
+          "v21_z0": 1.97,
+          "mol_xz": [
+            351.5,
+            64.27
+          ],
+          "size": [
+            18.23,
+            14.37,
+            129.49
+          ],
+          "faces": 69762,
+          "nodeName": "v21_east_grandstand",
+          "kind": "landmark",
+          "molId": "east_osm_267624862_64"
+        }
+      ]
+    },
+    "v21_west_cafe1958": {
+      "id": "v21_west_cafe1958",
+      "url": "/models/v21/v21_west_cafe1958.glb",
+      "glb_kb": 900.2,
+      "faces": 52261,
+      "nodes": [
+        {
+          "v21_center": [
+            -585.29,
+            225.09
+          ],
+          "v21_z0": 2.61,
+          "mol_xz": [
+            -603.66,
+            -225.14
+          ],
+          "size": [
+            51.56,
+            6.55,
+            30.25
+          ],
+          "faces": 52261,
+          "nodeName": "v21_west_cafe1958",
+          "kind": "landmark",
+          "molId": "west_osm_1135360042_277"
+        }
+      ]
+    },
+    "v21_west_bus_station": {
+      "id": "v21_west_bus_station",
+      "url": "/models/v21/v21_west_bus_station.glb",
+      "glb_kb": 125.4,
+      "faces": 11087,
+      "nodes": [
+        {
+          "v21_center": [
+            -566.36,
+            207.8
+          ],
+          "v21_z0": 2.68,
+          "mol_xz": [
+            -584.75,
+            -207.85
+          ],
+          "size": [
+            18.92,
+            3.36,
+            16.55
+          ],
+          "faces": 11087,
+          "nodeName": "v21_west_bus_station",
+          "kind": "landmark",
+          "molId": null
+        }
+      ]
+    },
+    "v21_east_main_gate": {
+      "id": "v21_east_main_gate",
+      "url": "/models/v21/v21_east_main_gate.glb",
+      "glb_kb": 673.1,
+      "faces": 39375,
+      "nodes": [
+        {
+          "v21_center": [
+            437.35,
+            129.15
+          ],
+          "v21_z0": 2.1,
+          "mol_xz": [
+            418.05,
+            -129.19
+          ],
+          "size": [
+            59.25,
+            9.6,
+            39.1
+          ],
+          "faces": 39375,
+          "nodeName": "v21_east_main_gate",
+          "kind": "gate",
+          "molId": "east_osm_298813543_157"
+        }
+      ]
+    },
+    "v21_mid_west_gate": {
+      "id": "v21_mid_west_gate",
+      "url": "/models/v21/v21_mid_west_gate.glb",
+      "glb_kb": 81.5,
+      "faces": 5379,
+      "nodes": [
+        {
+          "v21_center": [
+            -219.69,
+            194.9
+          ],
+          "v21_z0": -1.97,
+          "mol_xz": [
+            -238.39,
+            -194.95
+          ],
+          "size": [
+            20.4,
+            6.9,
+            27.83
+          ],
+          "faces": 5379,
+          "nodeName": "v21_mid_west_gate",
+          "kind": "gate",
+          "molId": null
+        }
+      ]
+    },
+    "v21_west_east_gate": {
+      "id": "v21_west_east_gate",
+      "url": "/models/v21/v21_west_east_gate.glb",
+      "glb_kb": 51.9,
+      "faces": 4448,
+      "nodes": [
+        {
+          "v21_center": [
+            -253.23,
+            207.49
+          ],
+          "v21_z0": -2.0,
+          "mol_xz": [
+            -271.9,
+            -207.55
+          ],
+          "size": [
+            3.55,
+            2.74,
+            11.19
+          ],
+          "faces": 4448,
+          "nodeName": "v21_west_east_gate",
+          "kind": "gate",
+          "molId": null
+        }
+      ]
+    },
+    "v21_guomoruo_plaza": {
+      "id": "v21_guomoruo_plaza",
+      "url": "/models/v21/v21_guomoruo_plaza.glb",
+      "glb_kb": 155.6,
+      "faces": 15975,
+      "nodes": [
+        {
+          "v21_center": [
+            635.25,
+            128.75
+          ],
+          "v21_z0": 0.72,
+          "mol_xz": [
+            615.77,
+            -128.8
+          ],
+          "size": [
+            22.71,
+            13.94,
+            90.84
+          ],
+          "faces": 15975,
+          "nodeName": "v21_guomoruo_plaza",
+          "kind": "plaza",
+          "molId": "plaza_guomoruo"
+        }
+      ]
+    },
+    "v21_pavilions_lakes": {
+      "id": "v21_pavilions_lakes",
+      "url": "/models/v21/v21_pavilions_lakes.glb",
+      "glb_kb": 323.7,
+      "faces": 17739,
+      "nodes": [
+        {
+          "v21_center": [
+            -642.36,
+            281.99
+          ],
+          "v21_z0": 2.6,
+          "mol_xz": [
+            -660.68,
+            -282.05
+          ],
+          "size": [
+            8.78,
+            6.36,
+            7.9
+          ],
+          "faces": 6564,
+          "nodeName": "yexi_pavilion_v21",
+          "kind": "pavilion",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            -666.34,
+            262.5
+          ],
+          "v21_z0": 2.8,
+          "mol_xz": [
+            -684.64,
+            -262.56
+          ],
+          "size": [
+            24.0,
+            1.19,
+            20.22
+          ],
+          "faces": 4616,
+          "nodeName": "yexi_bridge_v21",
+          "kind": "pavilion",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            663.49,
+            336.22
+          ],
+          "v21_z0": -1.77,
+          "mol_xz": [
+            643.98,
+            -336.29
+          ],
+          "size": [
+            8.81,
+            6.39,
+            9.83
+          ],
+          "faces": 6559,
+          "nodeName": "yijian_pavilion_v21",
+          "kind": "pavilion",
+          "molId": null
+        }
+      ]
+    },
+    "v21_west_library_plaza": {
+      "id": "v21_west_library_plaza",
+      "url": "/models/v21/v21_west_library_plaza.glb",
+      "glb_kb": 911.8,
+      "faces": 63586,
+      "nodes": [
+        {
+          "v21_center": [
+            -461.03,
+            247.06
+          ],
+          "v21_z0": 2.72,
+          "mol_xz": [
+            -479.51,
+            -247.12
+          ],
+          "size": [
+            96.19,
+            67.5,
+            88.85
+          ],
+          "faces": 63586,
+          "nodeName": "v21_west_library_plaza",
+          "kind": "landmark",
+          "molId": "west_library"
+        }
+      ]
+    },
+    "v21_mid_sports_complex": {
+      "id": "v21_mid_sports_complex",
+      "url": "/models/v21/v21_mid_sports_complex.glb",
+      "glb_kb": 377.4,
+      "faces": 38562,
+      "nodes": [
+        {
+          "v21_center": [
+            66.34,
+            119.67
+          ],
+          "v21_z0": -0.24,
+          "mol_xz": [
+            47.38,
+            -119.72
+          ],
+          "size": [
+            164.53,
+            17.9,
+            134.51
+          ],
+          "faces": 38562,
+          "nodeName": "v21_mid_sports_complex",
+          "kind": "landmark",
+          "molId": "mid_training_hall"
+        }
+      ]
+    },
+    "v21_shell_teach1": {
+      "id": "v21_shell_teach1",
+      "url": "/models/v21/v21_shell_teach1.glb",
+      "glb_kb": 518.8,
+      "faces": 39620,
+      "nodes": [
+        {
+          "v21_center": [
+            629.51,
+            220.45
+          ],
+          "v21_z0": -1.13,
+          "mol_xz": [
+            610.04,
+            -220.5
+          ],
+          "size": [
+            127.62,
+            15.9,
+            62.39
+          ],
+          "faces": 39620,
+          "nodeName": "v21_shell_teach1",
+          "kind": "enterable_shell",
+          "molId": null
+        }
+      ]
+    },
+    "v21_shell_teach2": {
+      "id": "v21_shell_teach2",
+      "url": "/models/v21/v21_shell_teach2.glb",
+      "glb_kb": 431.1,
+      "faces": 31877,
+      "nodes": [
+        {
+          "v21_center": [
+            778.51,
+            101.73
+          ],
+          "v21_z0": -1.17,
+          "mol_xz": [
+            758.91,
+            -101.77
+          ],
+          "size": [
+            75.09,
+            33.13,
+            58.36
+          ],
+          "faces": 31877,
+          "nodeName": "v21_shell_teach2",
+          "kind": "enterable_shell",
+          "molId": null
+        }
+      ]
+    },
+    "v21_shell_teach3": {
+      "id": "v21_shell_teach3",
+      "url": "/models/v21/v21_shell_teach3.glb",
+      "glb_kb": 610.3,
+      "faces": 45884,
+      "nodes": [
+        {
+          "v21_center": [
+            -695.28,
+            141.86
+          ],
+          "v21_z0": 2.65,
+          "mol_xz": [
+            -713.55,
+            -141.91
+          ],
+          "size": [
+            168.26,
+            24.44,
+            110.5
+          ],
+          "faces": 45884,
+          "nodeName": "v21_shell_teach3",
+          "kind": "enterable_shell",
+          "molId": null
+        }
+      ]
+    },
+    "v21_shell_teach5": {
+      "id": "v21_shell_teach5",
+      "url": "/models/v21/v21_shell_teach5.glb",
+      "glb_kb": 231.3,
+      "faces": 15637,
+      "nodes": [
+        {
+          "v21_center": [
+            837.83,
+            438.44
+          ],
+          "v21_z0": -2.18,
+          "mol_xz": [
+            818.17,
+            -438.51
+          ],
+          "size": [
+            116.18,
+            22.65,
+            34.03
+          ],
+          "faces": 15637,
+          "nodeName": "v21_shell_teach5",
+          "kind": "enterable_shell",
+          "molId": null
+        }
+      ]
+    },
+    "v21_shell_mid_dorm6": {
+      "id": "v21_shell_mid_dorm6",
+      "url": "/models/v21/v21_shell_mid_dorm6.glb",
+      "glb_kb": 93.0,
+      "faces": 7697,
+      "nodes": [
+        {
+          "v21_center": [
+            184.36,
+            335.81
+          ],
+          "v21_z0": -0.11,
+          "mol_xz": [
+            165.3,
+            -335.87
+          ],
+          "size": [
+            54.71,
+            38.09,
+            22.58
+          ],
+          "faces": 7697,
+          "nodeName": "v21_shell_mid_dorm6",
+          "kind": "enterable_shell",
+          "molId": null
+        }
+      ]
+    },
+    "v21_shell_mid_art": {
+      "id": "v21_shell_mid_art",
+      "url": "/models/v21/v21_shell_mid_art.glb",
+      "glb_kb": 136.9,
+      "faces": 8417,
+      "nodes": [
+        {
+          "v21_center": [
+            -143.64,
+            172.42
+          ],
+          "v21_z0": -1.3,
+          "mol_xz": [
+            -162.41,
+            -172.47
+          ],
+          "size": [
+            87.27,
+            17.84,
+            33.59
+          ],
+          "faces": 8417,
+          "nodeName": "v21_shell_mid_art",
+          "kind": "enterable_shell",
+          "molId": null
+        }
+      ]
+    },
+    "v21_shell_mid_gym": {
+      "id": "v21_shell_mid_gym",
+      "url": "/models/v21/v21_shell_mid_gym.glb",
+      "glb_kb": 101.3,
+      "faces": 8669,
+      "nodes": [
+        {
+          "v21_center": [
+            104.0,
+            102.24
+          ],
+          "v21_z0": -0.0,
+          "mol_xz": [
+            85.0,
+            -102.28
+          ],
+          "size": [
+            95.54,
+            20.46,
+            100.02
+          ],
+          "faces": 8669,
+          "nodeName": "v21_shell_mid_gym",
+          "kind": "enterable_shell",
+          "molId": "gym"
+        }
+      ]
+    },
+    "v21_shell_east_cafe1958": {
+      "id": "v21_shell_east_cafe1958",
+      "url": "/models/v21/v21_shell_east_cafe1958.glb",
+      "glb_kb": 154.1,
+      "faces": 8964,
+      "nodes": [
+        {
+          "v21_center": [
+            588.56,
+            163.9
+          ],
+          "v21_z0": 0.7,
+          "mol_xz": [
+            569.12,
+            -163.95
+          ],
+          "size": [
+            19.03,
+            5.09,
+            9.17
+          ],
+          "faces": 3587,
+          "nodeName": "cafe_shell",
+          "kind": "enterable_shell",
+          "molId": "east_ustc1958_cafe"
+        },
+        {
+          "v21_center": [
+            591.09,
+            160.33
+          ],
+          "v21_z0": 0.69,
+          "mol_xz": [
+            571.66,
+            -160.38
+          ],
+          "size": [
+            26.96,
+            3.77,
+            15.51
+          ],
+          "faces": 5377,
+          "nodeName": "cafe_terrace",
+          "kind": "landmark",
+          "molId": null
+        }
+      ]
+    },
+    "v21_west_buildings": {
+      "id": "v21_west_buildings",
+      "url": "/models/v21/v21_west_buildings.glb",
+      "glb_kb": 5974.2,
+      "faces": 452578,
+      "nodes": [
+        {
+          "v21_center": [
+            -758.78,
+            329.16
+          ],
+          "v21_z0": 4.04,
+          "mol_xz": [
+            -776.99,
+            -329.22
+          ],
+          "size": [
+            9.97,
+            4.38,
+            9.49
+          ],
+          "faces": 178,
+          "nodeName": "v21_west_buildings_000",
+          "v21Name": "中科超市  ·  OSM 259860348",
+          "kind": "building",
+          "molId": "west_osm_259860348_2"
+        },
+        {
+          "v21_center": [
+            -752.44,
+            352.89
+          ],
+          "v21_z0": 3.86,
+          "mol_xz": [
+            -770.66,
+            -352.96
+          ],
+          "size": [
+            7.52,
+            4.36,
+            4.94
+          ],
+          "faces": 104,
+          "nodeName": "v21_west_buildings_001",
+          "v21Name": "科西水果店  ·  OSM 259860349",
+          "kind": "building",
+          "molId": "west_osm_259860349_3"
+        },
+        {
+          "v21_center": [
+            -743.95,
+            393.08
+          ],
+          "v21_z0": 4.57,
+          "mol_xz": [
+            -762.18,
+            -393.15
+          ],
+          "size": [
+            4.63,
+            4.26,
+            5.05
+          ],
+          "faces": 30,
+          "nodeName": "v21_west_buildings_002",
+          "v21Name": "西区报亭  ·  OSM 259861098",
+          "kind": "building",
+          "molId": "west_osm_259861098_8"
+        },
+        {
+          "v21_center": [
+            -800.74,
+            410.04
+          ],
+          "v21_z0": 4.9,
+          "mol_xz": [
+            -818.92,
+            -410.11
+          ],
+          "size": [
+            69.19,
+            14.92,
+            86.45
+          ],
+          "faces": 5407,
+          "nodeName": "v21_west_buildings_003",
+          "v21Name": "西区学生食堂  ·  OSM 259862455",
+          "kind": "building",
+          "molId": "west_canteen"
+        },
+        {
+          "v21_center": [
+            -755.52,
+            427.42
+          ],
+          "v21_z0": 4.84,
+          "mol_xz": [
+            -773.74,
+            -427.49
+          ],
+          "size": [
+            26.59,
+            14.99,
+            47.5
+          ],
+          "faces": 2212,
+          "nodeName": "v21_west_buildings_004",
+          "v21Name": "西区澡堂  ·  OSM 259862456",
+          "kind": "building",
+          "molId": "west_osm_259862456_9"
+        },
+        {
+          "v21_center": [
+            -845.05,
+            264.72
+          ],
+          "v21_z0": 6.07,
+          "mol_xz": [
+            -863.19,
+            -264.78
+          ],
+          "size": [
+            57.65,
+            15.23,
+            145.49
+          ],
+          "faces": 7093,
+          "nodeName": "v21_west_buildings_005",
+          "v21Name": "西区活动中心  ·  OSM 259864720",
+          "kind": "building",
+          "molId": "west_student_center"
+        },
+        {
+          "v21_center": [
+            -822.1,
+            168.27
+          ],
+          "v21_z0": 5.33,
+          "mol_xz": [
+            -840.25,
+            -168.32
+          ],
+          "size": [
+            103.57,
+            41.92,
+            53.69
+          ],
+          "faces": 24198,
+          "nodeName": "v21_west_buildings_006",
+          "v21Name": "特种实验室  ·  OSM 259864721",
+          "kind": "building",
+          "molId": "west_osm_259864721_11"
+        },
+        {
+          "v21_center": [
+            -827.87,
+            105.38
+          ],
+          "v21_z0": 6.05,
+          "mol_xz": [
+            -846.02,
+            -105.42
+          ],
+          "size": [
+            78.08,
+            37.94,
+            61.48
+          ],
+          "faces": 20913,
+          "nodeName": "v21_west_buildings_007",
+          "v21Name": "力五楼组团  ·  校核 259865848",
+          "kind": "building",
+          "molId": "west_osm_259865848_12"
+        },
+        {
+          "v21_center": [
+            -849.24,
+            61.23
+          ],
+          "v21_z0": 7.14,
+          "mol_xz": [
+            -867.37,
+            -61.27
+          ],
+          "size": [
+            68.48,
+            16.29,
+            63.95
+          ],
+          "faces": 6027,
+          "nodeName": "v21_west_buildings_008",
+          "v21Name": "西区实验厅 · 西翼  ·  OSM 259865849",
+          "kind": "building",
+          "molId": "west_osm_259865849_13"
+        },
+        {
+          "v21_center": [
+            -865.25,
+            27.42
+          ],
+          "v21_z0": 6.37,
+          "mol_xz": [
+            -883.37,
+            -27.46
+          ],
+          "size": [
+            43.18,
+            14.46,
+            32.09
+          ],
+          "faces": 6671,
+          "nodeName": "v21_west_buildings_009",
+          "v21Name": "西区实验楼 · 南侧低楼  ·  OSM 259865851",
+          "kind": "building",
+          "molId": "west_osm_259865851_14"
+        },
+        {
+          "v21_center": [
+            -695.38,
+            -5.87
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -713.65,
+            5.84
+          ],
+          "size": [
+            28.66,
+            4.47,
+            22.46
+          ],
+          "faces": 397,
+          "nodeName": "v21_west_buildings_010",
+          "v21Name": "变电所  ·  OSM 259869059",
+          "kind": "building",
+          "molId": "west_osm_259869059_18"
+        },
+        {
+          "v21_center": [
+            -706.01,
+            50.17
+          ],
+          "v21_z0": 4.13,
+          "mol_xz": [
+            -724.27,
+            -50.21
+          ],
+          "size": [
+            62.76,
+            19.33,
+            74.63
+          ],
+          "faces": 3908,
+          "nodeName": "v21_west_buildings_011",
+          "v21Name": "电四楼  ·  OSM 259869064",
+          "kind": "building",
+          "molId": "west_dian4"
+        },
+        {
+          "v21_center": [
+            -977.77,
+            130.4
+          ],
+          "v21_z0": 8.5,
+          "mol_xz": [
+            -995.79,
+            -130.44
+          ],
+          "size": [
+            32.72,
+            21.95,
+            29.71
+          ],
+          "faces": 4324,
+          "nodeName": "v21_west_buildings_012",
+          "v21Name": "开关站  ·  OSM 259869889",
+          "kind": "building",
+          "molId": "west_osm_259869889_20"
+        },
+        {
+          "v21_center": [
+            -997.28,
+            27.18
+          ],
+          "v21_z0": 6.83,
+          "mol_xz": [
+            -1015.27,
+            -27.22
+          ],
+          "size": [
+            23.27,
+            18.41,
+            15.84
+          ],
+          "faces": 1444,
+          "nodeName": "v21_west_buildings_013",
+          "v21Name": "热交换站  ·  OSM 259869891",
+          "kind": "building",
+          "molId": "west_osm_259869891_21"
+        },
+        {
+          "v21_center": [
+            -298.27,
+            289.4
+          ],
+          "v21_z0": -2.95,
+          "mol_xz": [
+            -316.9,
+            -289.46
+          ],
+          "size": [
+            118.04,
+            39.44,
+            146.17
+          ],
+          "faces": 56184,
+          "nodeName": "v21_west_buildings_014",
+          "v21Name": "生命科学学院  ·  校核 259873143",
+          "kind": "building",
+          "molId": "west_life_science"
+        },
+        {
+          "v21_center": [
+            -351.76,
+            433.33
+          ],
+          "v21_z0": 2.39,
+          "mol_xz": [
+            -370.34,
+            -433.4
+          ],
+          "size": [
+            131.81,
+            70.83,
+            51.53
+          ],
+          "faces": 78385,
+          "nodeName": "v21_west_buildings_015",
+          "v21Name": "科技实验楼  ·  OSM 259873145",
+          "kind": "building",
+          "molId": "west_tech_building"
+        },
+        {
+          "v21_center": [
+            -328.45,
+            178.29
+          ],
+          "v21_z0": -1.35,
+          "mol_xz": [
+            -347.05,
+            -178.34
+          ],
+          "size": [
+            64.43,
+            21.75,
+            15.63
+          ],
+          "faces": 15938,
+          "nodeName": "v21_west_buildings_016",
+          "v21Name": "1#  ·  OSM 259874329",
+          "kind": "building",
+          "molId": "west_osm_259874329_22"
+        },
+        {
+          "v21_center": [
+            -328.63,
+            145.91
+          ],
+          "v21_z0": 0.13,
+          "mol_xz": [
+            -347.23,
+            -145.95
+          ],
+          "size": [
+            63.75,
+            20.46,
+            15.1
+          ],
+          "faces": 2309,
+          "nodeName": "v21_west_buildings_017",
+          "v21Name": "2#  ·  OSM 259874330",
+          "kind": "building",
+          "molId": "west_osm_259874330_23"
+        },
+        {
+          "v21_center": [
+            -280.62,
+            168.6
+          ],
+          "v21_z0": -2.06,
+          "mol_xz": [
+            -299.26,
+            -168.65
+          ],
+          "size": [
+            25.66,
+            11.51,
+            48.93
+          ],
+          "faces": 2334,
+          "nodeName": "v21_west_buildings_018",
+          "v21Name": "university  ·  OSM 259874332",
+          "kind": "building",
+          "molId": "west_osm_259874332_25"
+        },
+        {
+          "v21_center": [
+            -262.48,
+            190.6
+          ],
+          "v21_z0": -2.07,
+          "mol_xz": [
+            -281.14,
+            -190.65
+          ],
+          "size": [
+            6.59,
+            4.55,
+            10.04
+          ],
+          "faces": 112,
+          "nodeName": "v21_west_buildings_019",
+          "v21Name": "university  ·  OSM 259874333",
+          "kind": "building",
+          "molId": "west_osm_259874333_26"
+        },
+        {
+          "v21_center": [
+            -271.02,
+            146.37
+          ],
+          "v21_z0": -1.6,
+          "mol_xz": [
+            -289.67,
+            -146.42
+          ],
+          "size": [
+            12.61,
+            4.89,
+            18.38
+          ],
+          "faces": 268,
+          "nodeName": "v21_west_buildings_020",
+          "v21Name": "university  ·  OSM 259874334",
+          "kind": "building",
+          "molId": "west_osm_259874334_27"
+        },
+        {
+          "v21_center": [
+            -451.47,
+            -178.08
+          ],
+          "v21_z0": 4.91,
+          "mol_xz": [
+            -469.96,
+            178.06
+          ],
+          "size": [
+            17.32,
+            8.86,
+            26.49
+          ],
+          "faces": 959,
+          "nodeName": "v21_west_buildings_021",
+          "v21Name": "裙楼  ·  OSM 260057131",
+          "kind": "building",
+          "molId": "west_osm_260057131_40"
+        },
+        {
+          "v21_center": [
+            -604.52,
+            -186.17
+          ],
+          "v21_z0": 5.55,
+          "mol_xz": [
+            -622.88,
+            186.15
+          ],
+          "size": [
+            39.67,
+            16.61,
+            33.87
+          ],
+          "faces": 2157,
+          "nodeName": "v21_west_buildings_022",
+          "v21Name": "西区专家楼  ·  OSM 260057339",
+          "kind": "building",
+          "molId": "west_osm_260057339_41"
+        },
+        {
+          "v21_center": [
+            -544.37,
+            -48.36
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -562.77,
+            48.32
+          ],
+          "size": [
+            26.88,
+            10.25,
+            20.03
+          ],
+          "faces": 911,
+          "nodeName": "v21_west_buildings_023",
+          "v21Name": "工程实验小楼  ·  OSM 260057340",
+          "kind": "building",
+          "molId": "west_osm_260057340_42"
+        },
+        {
+          "v21_center": [
+            -695.74,
+            -184.77
+          ],
+          "v21_z0": 7.28,
+          "mol_xz": [
+            -714.01,
+            184.75
+          ],
+          "size": [
+            54.32,
+            26.66,
+            39.16
+          ],
+          "faces": 5456,
+          "nodeName": "v21_west_buildings_024",
+          "v21Name": "用户实验楼  ·  OSM 260057341",
+          "kind": "building",
+          "molId": "west_osm_260057341_43"
+        },
+        {
+          "v21_center": [
+            -805.18,
+            -160.41
+          ],
+          "v21_z0": 6.51,
+          "mol_xz": [
+            -823.35,
+            160.39
+          ],
+          "size": [
+            22.55,
+            10.89,
+            14.6
+          ],
+          "faces": 734,
+          "nodeName": "v21_west_buildings_025",
+          "v21Name": "学术报告厅  ·  OSM 260057928",
+          "kind": "building",
+          "molId": "west_osm_260057928_44"
+        },
+        {
+          "v21_center": [
+            -783.35,
+            -193.26
+          ],
+          "v21_z0": 8.23,
+          "mol_xz": [
+            -801.54,
+            193.24
+          ],
+          "size": [
+            61.46,
+            18.57,
+            17.98
+          ],
+          "faces": 3108,
+          "nodeName": "v21_west_buildings_026",
+          "v21Name": "研究楼  ·  OSM 260057929",
+          "kind": "building",
+          "molId": "west_osm_260057929_45"
+        },
+        {
+          "v21_center": [
+            -918.49,
+            -117.61
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -936.56,
+            117.59
+          ],
+          "size": [
+            163.97,
+            12.57,
+            96.93
+          ],
+          "faces": 6585,
+          "nodeName": "v21_west_buildings_027",
+          "v21Name": "国家同步辐射实验室大厅  ·  OSM 260057933",
+          "kind": "building",
+          "molId": "skl_synchrotron"
+        },
+        {
+          "v21_center": [
+            -819.3,
+            -90.4
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -837.46,
+            90.37
+          ],
+          "size": [
+            27.7,
+            10.25,
+            11.77
+          ],
+          "faces": 755,
+          "nodeName": "v21_west_buildings_028",
+          "v21Name": "光束线调试间  ·  OSM 260057934",
+          "kind": "building",
+          "molId": "west_osm_260057934_47"
+        },
+        {
+          "v21_center": [
+            -864.58,
+            -64.95
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -882.7,
+            64.93
+          ],
+          "size": [
+            20.46,
+            16.16,
+            42.59
+          ],
+          "faces": 2340,
+          "nodeName": "v21_west_buildings_029",
+          "v21Name": "红外激光实验大厅  ·  OSM 260057935",
+          "kind": "building",
+          "molId": "west_osm_260057935_48"
+        },
+        {
+          "v21_center": [
+            -896.1,
+            -57.04
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -914.19,
+            57.01
+          ],
+          "size": [
+            31.34,
+            21.96,
+            30.24
+          ],
+          "faces": 2972,
+          "nodeName": "v21_west_buildings_030",
+          "v21Name": "自由电子激光综合装置区  ·  OSM 260057936",
+          "kind": "building",
+          "molId": "west_osm_260057936_49"
+        },
+        {
+          "v21_center": [
+            -995.44,
+            -138.17
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -1013.44,
+            138.15
+          ],
+          "size": [
+            22.91,
+            10.25,
+            53.21
+          ],
+          "faces": 1852,
+          "nodeName": "v21_west_buildings_031",
+          "v21Name": "综合调试间  ·  OSM 260057938",
+          "kind": "building",
+          "molId": "west_osm_260057938_50"
+        },
+        {
+          "v21_center": [
+            -345.35,
+            16.71
+          ],
+          "v21_z0": 2.2,
+          "mol_xz": [
+            -363.94,
+            -16.75
+          ],
+          "size": [
+            64.82,
+            11.08,
+            35.69
+          ],
+          "faces": 2054,
+          "nodeName": "v21_west_buildings_032",
+          "v21Name": "西区研究生食堂  ·  OSM 260058591",
+          "kind": "building",
+          "molId": "west_student_canteen"
+        },
+        {
+          "v21_center": [
+            -605.09,
+            17.7
+          ],
+          "v21_z0": 4.76,
+          "mol_xz": [
+            -623.45,
+            -17.73
+          ],
+          "size": [
+            102.33,
+            35.08,
+            22.79
+          ],
+          "faces": 8758,
+          "nodeName": "v21_west_buildings_033",
+          "v21Name": "电三楼  ·  OSM 260059093",
+          "kind": "building",
+          "molId": "west_dian3"
+        },
+        {
+          "v21_center": [
+            -542.58,
+            57.45
+          ],
+          "v21_z0": 2.74,
+          "mol_xz": [
+            -560.99,
+            -57.49
+          ],
+          "size": [
+            68.05,
+            26.4,
+            22.74
+          ],
+          "faces": 4748,
+          "nodeName": "v21_west_buildings_034",
+          "v21Name": "电二楼  ·  OSM 260059094",
+          "kind": "building",
+          "molId": "west_dian2"
+        },
+        {
+          "v21_center": [
+            -604.97,
+            48.29
+          ],
+          "v21_z0": 2.65,
+          "mol_xz": [
+            -623.32,
+            -48.33
+          ],
+          "size": [
+            71.05,
+            12.05,
+            47.92
+          ],
+          "faces": 2170,
+          "nodeName": "v21_west_buildings_035",
+          "v21Name": "电一楼  ·  OSM 260059095",
+          "kind": "building",
+          "molId": "west_dian1"
+        },
+        {
+          "v21_center": [
+            -525.77,
+            137.46
+          ],
+          "v21_z0": 2.72,
+          "mol_xz": [
+            -544.19,
+            -137.51
+          ],
+          "size": [
+            100.77,
+            21.95,
+            47.84
+          ],
+          "faces": 13078,
+          "nodeName": "v21_west_buildings_036",
+          "v21Name": "力一楼  ·  OSM 260067610",
+          "kind": "building",
+          "molId": "west_li1"
+        },
+        {
+          "v21_center": [
+            -453.59,
+            113.65
+          ],
+          "v21_z0": 2.72,
+          "mol_xz": [
+            -472.08,
+            -113.7
+          ],
+          "size": [
+            69.4,
+            21.95,
+            24.47
+          ],
+          "faces": 4160,
+          "nodeName": "v21_west_buildings_037",
+          "v21Name": "力二楼  ·  OSM 260067611",
+          "kind": "building",
+          "molId": "west_li2"
+        },
+        {
+          "v21_center": [
+            -450.72,
+            65.47
+          ],
+          "v21_z0": 2.65,
+          "mol_xz": [
+            -469.21,
+            -65.51
+          ],
+          "size": [
+            76.02,
+            22.26,
+            24.32
+          ],
+          "faces": 4769,
+          "nodeName": "v21_west_buildings_038",
+          "v21Name": "力四楼  ·  OSM 260067612",
+          "kind": "building",
+          "molId": "west_li4"
+        },
+        {
+          "v21_center": [
+            -481.34,
+            89.8
+          ],
+          "v21_z0": 2.78,
+          "mol_xz": [
+            -499.8,
+            -89.84
+          ],
+          "size": [
+            5.61,
+            8.06,
+            36.59
+          ],
+          "faces": 2031,
+          "nodeName": "v21_west_buildings_039",
+          "v21Name": "南连廊 · 力二至力四  ·  OSM 260067613",
+          "kind": "building",
+          "molId": "west_osm_260067613_53"
+        },
+        {
+          "v21_center": [
+            -482.5,
+            129.45
+          ],
+          "v21_z0": 2.78,
+          "mol_xz": [
+            -500.96,
+            -129.5
+          ],
+          "size": [
+            4.99,
+            15.86,
+            18.5
+          ],
+          "faces": 3027,
+          "nodeName": "v21_west_buildings_040",
+          "v21Name": "北连廊 · 力一至力二  ·  OSM 260067614",
+          "kind": "building",
+          "molId": "west_osm_260067614_54"
+        },
+        {
+          "v21_center": [
+            -406.93,
+            127.64
+          ],
+          "v21_z0": 2.14,
+          "mol_xz": [
+            -425.46,
+            -127.69
+          ],
+          "size": [
+            24.96,
+            22.53,
+            82.0
+          ],
+          "faces": 8020,
+          "nodeName": "v21_west_buildings_041",
+          "v21Name": "力三楼  ·  OSM 260067615",
+          "kind": "building",
+          "molId": "west_li3"
+        },
+        {
+          "v21_center": [
+            -360.33,
+            163.85
+          ],
+          "v21_z0": 0.54,
+          "mol_xz": [
+            -378.9,
+            -163.9
+          ],
+          "size": [
+            5.97,
+            4.26,
+            11.02
+          ],
+          "faces": 131,
+          "nodeName": "v21_west_buildings_042",
+          "v21Name": "university  ·  OSM 260471894",
+          "kind": "building",
+          "molId": "west_osm_260471894_55"
+        },
+        {
+          "v21_center": [
+            -755.97,
+            -119.54
+          ],
+          "v21_z0": 6.45,
+          "mol_xz": [
+            -774.18,
+            119.51
+          ],
+          "size": [
+            33.68,
+            3.51,
+            23.59
+          ],
+          "faces": 4046,
+          "nodeName": "v21_west_buildings_043",
+          "v21Name": "拱顶自行车棚  ·  OSM 260481657",
+          "kind": "building",
+          "molId": "west_osm_260481657_56"
+        },
+        {
+          "v21_center": [
+            -824.97,
+            -60.41
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -843.12,
+            60.39
+          ],
+          "size": [
+            39.49,
+            17.25,
+            31.02
+          ],
+          "faces": 2769,
+          "nodeName": "v21_west_buildings_044",
+          "v21Name": "光学元件实验室  ·  OSM 260481658",
+          "kind": "building",
+          "molId": "west_osm_260481658_57"
+        },
+        {
+          "v21_center": [
+            -875.0,
+            -119.0
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -893.11,
+            118.98
+          ],
+          "size": [
+            52.0,
+            17.9,
+            52.0
+          ],
+          "faces": 2454,
+          "nodeName": "v21_west_buildings_045",
+          "v21Name": "主光源  ·  OSM 268206454",
+          "kind": "building",
+          "molId": "west_osm_268206454_71"
+        },
+        {
+          "v21_center": [
+            -921.05,
+            69.77
+          ],
+          "v21_z0": 8.16,
+          "mol_xz": [
+            -939.12,
+            -69.81
+          ],
+          "size": [
+            30.57,
+            22.51,
+            52.68
+          ],
+          "faces": 4091,
+          "nodeName": "v21_west_buildings_046",
+          "v21Name": "大型反场箍缩磁约束聚变实验装置  ·  OSM 292685769",
+          "kind": "building",
+          "molId": "west_osm_292685769_139"
+        },
+        {
+          "v21_center": [
+            -952.22,
+            56.62
+          ],
+          "v21_z0": 8.24,
+          "mol_xz": [
+            -970.26,
+            -56.66
+          ],
+          "size": [
+            21.66,
+            22.63,
+            25.56
+          ],
+          "faces": 2429,
+          "nodeName": "v21_west_buildings_047",
+          "v21Name": "实验楼  ·  OSM 292685771",
+          "kind": "building",
+          "molId": "west_osm_292685771_141"
+        },
+        {
+          "v21_center": [
+            -476.13,
+            -154.3
+          ],
+          "v21_z0": 4.72,
+          "mol_xz": [
+            -494.6,
+            154.28
+          ],
+          "size": [
+            14.4,
+            22.35,
+            69.23
+          ],
+          "faces": 4133,
+          "nodeName": "v21_west_buildings_048",
+          "v21Name": "仓库  ·  OSM 413594149",
+          "kind": "building",
+          "molId": "west_osm_413594149_171"
+        },
+        {
+          "v21_center": [
+            -497.57,
+            -94.45
+          ],
+          "v21_z0": 4.64,
+          "mol_xz": [
+            -516.02,
+            94.42
+          ],
+          "size": [
+            44.45,
+            20.8,
+            24.35
+          ],
+          "faces": 3262,
+          "nodeName": "v21_west_buildings_049",
+          "v21Name": "四合院  ·  OSM 413594151",
+          "kind": "building",
+          "molId": "west_osm_413594151_173"
+        },
+        {
+          "v21_center": [
+            -928.45,
+            412.22
+          ],
+          "v21_z0": 6.91,
+          "mol_xz": [
+            -946.51,
+            -412.29
+          ],
+          "size": [
+            153.46,
+            52.65,
+            70.07
+          ],
+          "faces": 56085,
+          "nodeName": "v21_west_buildings_050",
+          "v21Name": "医学前沿科学和计算智能前沿技术研究中心  ·  OSM 1135310331",
+          "kind": "building",
+          "molId": "west_osm_1135310331_246"
+        },
+        {
+          "v21_center": [
+            -468.0,
+            416.0
+          ],
+          "v21_z0": 3.43,
+          "mol_xz": [
+            -486.48,
+            -416.07
+          ],
+          "size": [
+            38.0,
+            13.0,
+            52.0
+          ],
+          "faces": 26,
+          "nodeName": "v21_west_buildings_051",
+          "v21Name": "气膜馆（新址推估）  ·  GIS 1135310375",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            -973.25,
+            -64.78
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -991.27,
+            64.75
+          ],
+          "size": [
+            26.11,
+            10.25,
+            10.03
+          ],
+          "faces": 755,
+          "nodeName": "v21_west_buildings_052",
+          "v21Name": "相衬CT实验室  ·  OSM 1135310376",
+          "kind": "building",
+          "molId": "west_osm_1135310376_269"
+        },
+        {
+          "v21_center": [
+            -776.05,
+            -106.69
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -794.25,
+            106.67
+          ],
+          "size": [
+            24.67,
+            21.96,
+            20.11
+          ],
+          "faces": 1985,
+          "nodeName": "v21_west_buildings_053",
+          "v21Name": "软物质实验室  ·  OSM 1135310378",
+          "kind": "building",
+          "molId": "west_osm_1135310378_270"
+        },
+        {
+          "v21_center": [
+            -530.54,
+            -179.37
+          ],
+          "v21_z0": 5.01,
+          "mol_xz": [
+            -548.96,
+            179.35
+          ],
+          "size": [
+            79.34,
+            21.02,
+            29.6
+          ],
+          "faces": 5404,
+          "nodeName": "v21_west_buildings_054",
+          "v21Name": "合肥先进光源预研楼  ·  OSM 1135310388",
+          "kind": "building",
+          "molId": "west_osm_1135310388_271"
+        },
+        {
+          "v21_center": [
+            -755.9,
+            44.25
+          ],
+          "v21_z0": 4.75,
+          "mol_xz": [
+            -774.12,
+            -44.29
+          ],
+          "size": [
+            48.97,
+            20.34,
+            63.76
+          ],
+          "faces": 4685,
+          "nodeName": "v21_west_buildings_055",
+          "v21Name": "工程学院实验楼  ·  OSM 1135360007",
+          "kind": "building",
+          "molId": "west_osm_1135360007_272"
+        },
+        {
+          "v21_center": [
+            -798.51,
+            346.49
+          ],
+          "v21_z0": 4.29,
+          "mol_xz": [
+            -816.69,
+            -346.55
+          ],
+          "size": [
+            77.81,
+            23.25,
+            20.58
+          ],
+          "faces": 2630,
+          "nodeName": "v21_west_buildings_056",
+          "v21Name": "4#  ·  OSM 259860346",
+          "kind": "building",
+          "molId": "west_osm_259860346_0"
+        },
+        {
+          "v21_center": [
+            -784.03,
+            311.31
+          ],
+          "v21_z0": 3.95,
+          "mol_xz": [
+            -802.22,
+            -311.38
+          ],
+          "size": [
+            64.46,
+            22.33,
+            19.04
+          ],
+          "faces": 2590,
+          "nodeName": "v21_west_buildings_057",
+          "v21Name": "5#  ·  OSM 259860347",
+          "kind": "building",
+          "molId": "west_osm_259860347_1"
+        },
+        {
+          "v21_center": [
+            -695.13,
+            449.7
+          ],
+          "v21_z0": 4.33,
+          "mol_xz": [
+            -713.4,
+            -449.78
+          ],
+          "size": [
+            85.75,
+            21.91,
+            21.78
+          ],
+          "faces": 2841,
+          "nodeName": "v21_west_buildings_058",
+          "v21Name": "1#  ·  OSM 259861094",
+          "kind": "building",
+          "molId": "west_osm_259861094_4"
+        },
+        {
+          "v21_center": [
+            -694.11,
+            415.29
+          ],
+          "v21_z0": 3.68,
+          "mol_xz": [
+            -712.38,
+            -415.36
+          ],
+          "size": [
+            84.88,
+            21.93,
+            21.42
+          ],
+          "faces": 3018,
+          "nodeName": "v21_west_buildings_059",
+          "v21Name": "2#  ·  OSM 259861095",
+          "kind": "building",
+          "molId": "west_osm_259861095_5"
+        },
+        {
+          "v21_center": [
+            -713.44,
+            368.08
+          ],
+          "v21_z0": 2.65,
+          "mol_xz": [
+            -731.7,
+            -368.15
+          ],
+          "size": [
+            60.53,
+            22.05,
+            32.47
+          ],
+          "faces": 2633,
+          "nodeName": "v21_west_buildings_060",
+          "v21Name": "3#  ·  OSM 259861096",
+          "kind": "building",
+          "molId": "west_osm_259861096_6"
+        },
+        {
+          "v21_center": [
+            -666.88,
+            378.15
+          ],
+          "v21_z0": 2.89,
+          "mol_xz": [
+            -685.18,
+            -378.22
+          ],
+          "size": [
+            34.15,
+            21.48,
+            22.1
+          ],
+          "faces": 1551,
+          "nodeName": "v21_west_buildings_061",
+          "v21Name": "6#  ·  OSM 259861097",
+          "kind": "building",
+          "molId": "west_osm_259861097_7"
+        },
+        {
+          "v21_center": [
+            -1012.38,
+            341.33
+          ],
+          "v21_z0": 8.01,
+          "mol_xz": [
+            -1030.37,
+            -341.4
+          ],
+          "size": [
+            5.33,
+            4.59,
+            10.55
+          ],
+          "faces": 61,
+          "nodeName": "v21_west_buildings_062",
+          "v21Name": "university  ·  OSM 259862457",
+          "kind": "building",
+          "molId": "west_osm_259862457_10"
+        },
+        {
+          "v21_center": [
+            -814.69,
+            38.71
+          ],
+          "v21_z0": 6.37,
+          "mol_xz": [
+            -832.85,
+            -38.75
+          ],
+          "size": [
+            47.13,
+            27.38,
+            54.36
+          ],
+          "faces": 1585,
+          "nodeName": "v21_west_buildings_063",
+          "v21Name": "university  ·  OSM 259865852",
+          "kind": "building",
+          "molId": "west_osm_259865852_15"
+        },
+        {
+          "v21_center": [
+            -565.61,
+            449.63
+          ],
+          "v21_z0": 3.81,
+          "mol_xz": [
+            -584.0,
+            -449.7
+          ],
+          "size": [
+            14.38,
+            4.69,
+            10.96
+          ],
+          "faces": 119,
+          "nodeName": "v21_west_buildings_064",
+          "v21Name": "university  ·  OSM 259865853",
+          "kind": "building",
+          "molId": "west_osm_259865853_16"
+        },
+        {
+          "v21_center": [
+            -511.97,
+            450.6
+          ],
+          "v21_z0": 3.5,
+          "mol_xz": [
+            -530.41,
+            -450.67
+          ],
+          "size": [
+            16.83,
+            4.74,
+            13.71
+          ],
+          "faces": 150,
+          "nodeName": "v21_west_buildings_065",
+          "v21Name": "university  ·  OSM 259865854",
+          "kind": "building",
+          "molId": "west_osm_259865854_17"
+        },
+        {
+          "v21_center": [
+            -703.16,
+            19.63
+          ],
+          "v21_z0": 5.62,
+          "mol_xz": [
+            -721.43,
+            -19.67
+          ],
+          "size": [
+            24.1,
+            5.29,
+            25.14
+          ],
+          "faces": 156,
+          "nodeName": "v21_west_buildings_066",
+          "v21Name": "university  ·  OSM 259869062",
+          "kind": "building",
+          "molId": "west_osm_259869062_19"
+        },
+        {
+          "v21_center": [
+            -329.52,
+            116.05
+          ],
+          "v21_z0": 0.37,
+          "mol_xz": [
+            -348.12,
+            -116.1
+          ],
+          "size": [
+            64.32,
+            23.22,
+            15.44
+          ],
+          "faces": 1441,
+          "nodeName": "v21_west_buildings_067",
+          "v21Name": "3#  ·  OSM 259874331",
+          "kind": "building",
+          "molId": "west_osm_259874331_24"
+        },
+        {
+          "v21_center": [
+            -332.66,
+            85.48
+          ],
+          "v21_z0": 0.68,
+          "mol_xz": [
+            -351.26,
+            -85.52
+          ],
+          "size": [
+            55.92,
+            13.41,
+            14.9
+          ],
+          "faces": 960,
+          "nodeName": "v21_west_buildings_068",
+          "v21Name": "4#  ·  OSM 259874335",
+          "kind": "building",
+          "molId": "west_osm_259874335_28"
+        },
+        {
+          "v21_center": [
+            -339.13,
+            53.13
+          ],
+          "v21_z0": 1.72,
+          "mol_xz": [
+            -357.73,
+            -53.17
+          ],
+          "size": [
+            43.21,
+            22.3,
+            14.49
+          ],
+          "faces": 1145,
+          "nodeName": "v21_west_buildings_069",
+          "v21Name": "5#  ·  OSM 259874336",
+          "kind": "building",
+          "molId": "west_osm_259874336_29"
+        },
+        {
+          "v21_center": [
+            -539.05,
+            449.46
+          ],
+          "v21_z0": 3.71,
+          "mol_xz": [
+            -557.46,
+            -449.53
+          ],
+          "size": [
+            14.75,
+            4.23,
+            5.31
+          ],
+          "faces": 110,
+          "nodeName": "v21_west_buildings_070",
+          "v21Name": "university  ·  OSM 259958053",
+          "kind": "building",
+          "molId": "west_osm_259958053_30"
+        },
+        {
+          "v21_center": [
+            -492.93,
+            466.52
+          ],
+          "v21_z0": 3.49,
+          "mol_xz": [
+            -511.38,
+            -466.6
+          ],
+          "size": [
+            22.8,
+            4.41,
+            21.42
+          ],
+          "faces": 180,
+          "nodeName": "v21_west_buildings_071",
+          "v21Name": "university  ·  OSM 260047244",
+          "kind": "building",
+          "molId": "west_osm_260047244_31"
+        },
+        {
+          "v21_center": [
+            -584.54,
+            461.8
+          ],
+          "v21_z0": 4.0,
+          "mol_xz": [
+            -602.91,
+            -461.88
+          ],
+          "size": [
+            23.46,
+            4.43,
+            18.9
+          ],
+          "faces": 174,
+          "nodeName": "v21_west_buildings_072",
+          "v21Name": "university  ·  OSM 260047245",
+          "kind": "building",
+          "molId": "west_osm_260047245_32"
+        },
+        {
+          "v21_center": [
+            -361.28,
+            -19.27
+          ],
+          "v21_z0": 2.83,
+          "mol_xz": [
+            -379.85,
+            19.24
+          ],
+          "size": [
+            84.25,
+            21.94,
+            25.86
+          ],
+          "faces": 3078,
+          "nodeName": "v21_west_buildings_073",
+          "v21Name": "11#  ·  OSM 260057124",
+          "kind": "building",
+          "molId": "west_osm_260057124_33"
+        },
+        {
+          "v21_center": [
+            -368.48,
+            -62.73
+          ],
+          "v21_z0": 3.39,
+          "mol_xz": [
+            -387.05,
+            62.7
+          ],
+          "size": [
+            82.07,
+            21.77,
+            27.18
+          ],
+          "faces": 3048,
+          "nodeName": "v21_west_buildings_074",
+          "v21Name": "10#  ·  OSM 260057125",
+          "kind": "building",
+          "molId": "west_osm_260057125_34"
+        },
+        {
+          "v21_center": [
+            -376.38,
+            -106.13
+          ],
+          "v21_z0": 3.78,
+          "mol_xz": [
+            -394.94,
+            106.1
+          ],
+          "size": [
+            81.56,
+            21.62,
+            27.38
+          ],
+          "faces": 3126,
+          "nodeName": "v21_west_buildings_075",
+          "v21Name": "9#  ·  OSM 260057126",
+          "kind": "building",
+          "molId": "west_osm_260057126_35"
+        },
+        {
+          "v21_center": [
+            -406.8,
+            -150.36
+          ],
+          "v21_z0": 4.17,
+          "mol_xz": [
+            -425.33,
+            150.34
+          ],
+          "size": [
+            113.96,
+            21.6,
+            32.36
+          ],
+          "faces": 3816,
+          "nodeName": "v21_west_buildings_076",
+          "v21Name": "8#  ·  OSM 260057127",
+          "kind": "building",
+          "molId": "west_osm_260057127_36"
+        },
+        {
+          "v21_center": [
+            -411.58,
+            -195.52
+          ],
+          "v21_z0": 4.65,
+          "mol_xz": [
+            -430.1,
+            195.5
+          ],
+          "size": [
+            100.8,
+            21.75,
+            28.55
+          ],
+          "faces": 3828,
+          "nodeName": "v21_west_buildings_077",
+          "v21Name": "7#  ·  OSM 260057128",
+          "kind": "building",
+          "molId": "west_osm_260057128_37"
+        },
+        {
+          "v21_center": [
+            -394.89,
+            -43.91
+          ],
+          "v21_z0": 3.81,
+          "mol_xz": [
+            -413.43,
+            43.88
+          ],
+          "size": [
+            17.1,
+            8.92,
+            25.84
+          ],
+          "faces": 448,
+          "nodeName": "v21_west_buildings_078",
+          "v21Name": "dormitory  ·  OSM 260057129",
+          "kind": "building",
+          "molId": "west_osm_260057129_38"
+        },
+        {
+          "v21_center": [
+            -402.04,
+            -86.8
+          ],
+          "v21_z0": 4.16,
+          "mol_xz": [
+            -420.58,
+            86.78
+          ],
+          "size": [
+            16.5,
+            8.82,
+            26.02
+          ],
+          "faces": 601,
+          "nodeName": "v21_west_buildings_079",
+          "v21Name": "dormitory  ·  OSM 260057130",
+          "kind": "building",
+          "molId": "west_osm_260057130_39"
+        },
+        {
+          "v21_center": [
+            -658.63,
+            -49.21
+          ],
+          "v21_z0": 6.44,
+          "mol_xz": [
+            -676.93,
+            49.18
+          ],
+          "size": [
+            11.1,
+            4.07,
+            7.82
+          ],
+          "faces": 72,
+          "nodeName": "v21_west_buildings_080",
+          "v21Name": "university  ·  OSM 260057931",
+          "kind": "building",
+          "molId": "west_osm_260057931_46"
+        },
+        {
+          "v21_center": [
+            -576.68,
+            38.16
+          ],
+          "v21_z0": 3.65,
+          "mol_xz": [
+            -595.06,
+            -38.19
+          ],
+          "size": [
+            6.4,
+            17.03,
+            22.09
+          ],
+          "faces": 270,
+          "nodeName": "v21_west_buildings_081",
+          "v21Name": "university  ·  OSM 260059096",
+          "kind": "building",
+          "molId": "west_osm_260059096_51"
+        },
+        {
+          "v21_center": [
+            -666.48,
+            21.46
+          ],
+          "v21_z0": 5.86,
+          "mol_xz": [
+            -684.78,
+            -21.5
+          ],
+          "size": [
+            21.57,
+            16.38,
+            4.16
+          ],
+          "faces": 208,
+          "nodeName": "v21_west_buildings_082",
+          "v21Name": "university  ·  OSM 260059097",
+          "kind": "building",
+          "molId": "west_osm_260059097_52"
+        },
+        {
+          "v21_center": [
+            -945.69,
+            79.82
+          ],
+          "v21_z0": 8.57,
+          "mol_xz": [
+            -963.73,
+            -79.87
+          ],
+          "size": [
+            21.7,
+            8.57,
+            13.78
+          ],
+          "faces": 267,
+          "nodeName": "v21_west_buildings_083",
+          "v21Name": "university  ·  OSM 292685770",
+          "kind": "building",
+          "molId": "west_osm_292685770_140"
+        },
+        {
+          "v21_center": [
+            -494.52,
+            -110.71
+          ],
+          "v21_z0": 4.72,
+          "mol_xz": [
+            -512.97,
+            110.68
+          ],
+          "size": [
+            28.25,
+            10.76,
+            14.06
+          ],
+          "faces": 266,
+          "nodeName": "v21_west_buildings_084",
+          "v21Name": "university  ·  OSM 413594150",
+          "kind": "building",
+          "molId": "west_osm_413594150_172"
+        },
+        {
+          "v21_center": [
+            -933.73,
+            28.07
+          ],
+          "v21_z0": 6.83,
+          "mol_xz": [
+            -951.79,
+            -28.1
+          ],
+          "size": [
+            36.32,
+            29.4,
+            17.8
+          ],
+          "faces": 871,
+          "nodeName": "v21_west_buildings_085",
+          "v21Name": "public  ·  CMAB 40639",
+          "kind": "building",
+          "molId": "west_ov_408"
+        }
+      ]
+    },
+    "v21_mid_buildings": {
+      "id": "v21_mid_buildings",
+      "url": "/models/v21/v21_mid_buildings.glb",
+      "glb_kb": 1816.5,
+      "faces": 129280,
+      "nodes": [
+        {
+          "v21_center": [
+            -107.95,
+            232.39
+          ],
+          "v21_z0": -1.22,
+          "mol_xz": [
+            -126.75,
+            -232.45
+          ],
+          "size": [
+            77.3,
+            22.46,
+            57.67
+          ],
+          "faces": 13888,
+          "nodeName": "v21_mid_buildings_000",
+          "v21Name": "理化科学实验中心  ·  OSM 284161538",
+          "kind": "building",
+          "molId": "skl_microscale"
+        },
+        {
+          "v21_center": [
+            -45.76,
+            288.01
+          ],
+          "v21_z0": -1.08,
+          "mol_xz": [
+            -64.62,
+            -288.07
+          ],
+          "size": [
+            60.7,
+            23.53,
+            36.48
+          ],
+          "faces": 9114,
+          "nodeName": "v21_mid_buildings_001",
+          "v21Name": "医学中心楼  ·  OSM 298734693",
+          "kind": "building",
+          "molId": "mid_osm_298734693_143"
+        },
+        {
+          "v21_center": [
+            -179.21,
+            229.98
+          ],
+          "v21_z0": -1.48,
+          "mol_xz": [
+            -197.95,
+            -230.04
+          ],
+          "size": [
+            41.35,
+            22.71,
+            44.75
+          ],
+          "faces": 10317,
+          "nodeName": "v21_mid_buildings_002",
+          "v21Name": "应用化学楼  ·  OSM 298734695",
+          "kind": "building",
+          "molId": "mid_osm_298734695_144"
+        },
+        {
+          "v21_center": [
+            186.78,
+            292.01
+          ],
+          "v21_z0": -0.11,
+          "mol_xz": [
+            167.71,
+            -292.07
+          ],
+          "size": [
+            57.01,
+            38.09,
+            26.7
+          ],
+          "faces": 7202,
+          "nodeName": "v21_mid_buildings_003",
+          "v21Name": "中区学生公寓5号楼  ·  OSM 629526095",
+          "kind": "building",
+          "molId": "mid_dorm5"
+        },
+        {
+          "v21_center": [
+            93.16,
+            293.09
+          ],
+          "v21_z0": -0.11,
+          "mol_xz": [
+            74.17,
+            -293.15
+          ],
+          "size": [
+            56.84,
+            34.89,
+            29.9
+          ],
+          "faces": 6749,
+          "nodeName": "v21_mid_buildings_004",
+          "v21Name": "中区学生公寓4号楼  ·  OSM 629526097",
+          "kind": "building",
+          "molId": "mid_dorm4"
+        },
+        {
+          "v21_center": [
+            94.31,
+            233.99
+          ],
+          "v21_z0": -0.11,
+          "mol_xz": [
+            75.32,
+            -234.05
+          ],
+          "size": [
+            66.07,
+            34.89,
+            28.91
+          ],
+          "faces": 12353,
+          "nodeName": "v21_mid_buildings_005",
+          "v21Name": "中区学生公寓2号楼  ·  OSM 629526100",
+          "kind": "building",
+          "molId": "mid_dorm2"
+        },
+        {
+          "v21_center": [
+            198.97,
+            161.19
+          ],
+          "v21_z0": 0.0,
+          "mol_xz": [
+            179.89,
+            -161.24
+          ],
+          "size": [
+            55.24,
+            15.06,
+            23.58
+          ],
+          "faces": 5537,
+          "nodeName": "v21_mid_buildings_006",
+          "v21Name": "本科生院  ·  OSM 791098023",
+          "kind": "building",
+          "molId": "mid_undergrad_school"
+        },
+        {
+          "v21_center": [
+            184.93,
+            241.49
+          ],
+          "v21_z0": -0.11,
+          "mol_xz": [
+            165.86,
+            -241.55
+          ],
+          "size": [
+            61.53,
+            38.09,
+            49.63
+          ],
+          "faces": 13382,
+          "nodeName": "v21_mid_buildings_007",
+          "v21Name": "中区学生公寓1号楼  ·  OSM 865992827",
+          "kind": "building",
+          "molId": "dorm_mid"
+        },
+        {
+          "v21_center": [
+            9.57,
+            231.73
+          ],
+          "v21_z0": -0.11,
+          "mol_xz": [
+            -9.34,
+            -231.79
+          ],
+          "size": [
+            60.04,
+            31.69,
+            30.72
+          ],
+          "faces": 10084,
+          "nodeName": "v21_mid_buildings_008",
+          "v21Name": "中区学生公寓3号楼  ·  OSM 865992828",
+          "kind": "building",
+          "molId": "mid_dorm3"
+        },
+        {
+          "v21_center": [
+            -124.34,
+            161.55
+          ],
+          "v21_z0": -1.21,
+          "mol_xz": [
+            -143.13,
+            -161.6
+          ],
+          "size": [
+            77.55,
+            21.43,
+            53.64
+          ],
+          "faces": 24886,
+          "nodeName": "v21_mid_buildings_009",
+          "v21Name": "学生生活服务中心  ·  校核 1135310332",
+          "kind": "building",
+          "molId": "mid_student_activity"
+        },
+        {
+          "v21_center": [
+            114.24,
+            265.7
+          ],
+          "v21_z0": 0.0,
+          "mol_xz": [
+            95.23,
+            -265.76
+          ],
+          "size": [
+            14.3,
+            9.45,
+            37.29
+          ],
+          "faces": 1575,
+          "nodeName": "v21_mid_buildings_010",
+          "v21Name": "裙楼  ·  OSM 1135310370",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            28.84,
+            258.25
+          ],
+          "v21_z0": 0.0,
+          "mol_xz": [
+            9.91,
+            -258.31
+          ],
+          "size": [
+            24.91,
+            18.45,
+            25.77
+          ],
+          "faces": 3842,
+          "nodeName": "v21_mid_buildings_011",
+          "v21Name": "创新实践基地  ·  OSM 1135310372",
+          "kind": "building",
+          "molId": "mid_osm_1135310372_268"
+        },
+        {
+          "v21_center": [
+            165.63,
+            316.64
+          ],
+          "v21_z0": 0.0,
+          "mol_xz": [
+            146.58,
+            -316.7
+          ],
+          "size": [
+            13.52,
+            9.45,
+            26.53
+          ],
+          "faces": 1222,
+          "nodeName": "v21_mid_buildings_012",
+          "v21Name": "裙楼  ·  OSM 1135310373",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            365.0,
+            187.0
+          ],
+          "v21_z0": 2.43,
+          "mol_xz": [
+            345.77,
+            -187.05
+          ],
+          "size": [
+            25.32,
+            9.06,
+            23.46
+          ],
+          "faces": 869,
+          "nodeName": "v21_mid_buildings_013",
+          "v21Name": "学生交流中心  ·  OSM 1135842423",
+          "kind": "building",
+          "molId": "mid_osm_1135842423_320"
+        },
+        {
+          "v21_center": [
+            52.73,
+            450.63
+          ],
+          "v21_z0": -0.2,
+          "mol_xz": [
+            33.78,
+            -450.7
+          ],
+          "size": [
+            19.72,
+            37.41,
+            17.02
+          ],
+          "faces": 1202,
+          "nodeName": "v21_mid_buildings_014",
+          "v21Name": "residential  ·  OSM 292295194",
+          "kind": "building",
+          "molId": "mid_osm_292295194_132"
+        },
+        {
+          "v21_center": [
+            60.73,
+            416.45
+          ],
+          "v21_z0": -0.26,
+          "mol_xz": [
+            41.78,
+            -416.52
+          ],
+          "size": [
+            34.08,
+            18.07,
+            17.22
+          ],
+          "faces": 934,
+          "nodeName": "v21_mid_buildings_015",
+          "v21Name": "residential  ·  OSM 292295195",
+          "kind": "building",
+          "molId": "mid_osm_292295195_133"
+        },
+        {
+          "v21_center": [
+            60.08,
+            384.3
+          ],
+          "v21_z0": -0.24,
+          "mol_xz": [
+            41.13,
+            -384.37
+          ],
+          "size": [
+            34.4,
+            27.69,
+            15.41
+          ],
+          "faces": 1488,
+          "nodeName": "v21_mid_buildings_016",
+          "v21Name": "residential  ·  OSM 292295196",
+          "kind": "building",
+          "molId": "mid_osm_292295196_134"
+        },
+        {
+          "v21_center": [
+            59.07,
+            353.42
+          ],
+          "v21_z0": -0.1,
+          "mol_xz": [
+            40.12,
+            -353.49
+          ],
+          "size": [
+            34.35,
+            30.16,
+            17.63
+          ],
+          "faces": 1566,
+          "nodeName": "v21_mid_buildings_017",
+          "v21Name": "residential  ·  OSM 292295198",
+          "kind": "building",
+          "molId": "mid_osm_292295198_135"
+        },
+        {
+          "v21_center": [
+            89.18,
+            357.75
+          ],
+          "v21_z0": -0.14,
+          "mol_xz": [
+            70.2,
+            -357.82
+          ],
+          "size": [
+            20.14,
+            8.79,
+            18.1
+          ],
+          "faces": 262,
+          "nodeName": "v21_mid_buildings_018",
+          "v21Name": "residential  ·  OSM 292295199",
+          "kind": "building",
+          "molId": "mid_osm_292295199_136"
+        },
+        {
+          "v21_center": [
+            109.9,
+            426.84
+          ],
+          "v21_z0": -0.46,
+          "mol_xz": [
+            90.9,
+            -426.92
+          ],
+          "size": [
+            51.34,
+            14.74,
+            35.77
+          ],
+          "faces": 842,
+          "nodeName": "v21_mid_buildings_019",
+          "v21Name": "commercial  ·  OSM 292295201",
+          "kind": "building",
+          "molId": "mid_osm_292295201_138"
+        },
+        {
+          "v21_center": [
+            7.77,
+            329.81
+          ],
+          "v21_z0": 0.0,
+          "mol_xz": [
+            -11.14,
+            -329.88
+          ],
+          "size": [
+            26.17,
+            12.95,
+            22.8
+          ],
+          "faces": 431,
+          "nodeName": "v21_mid_buildings_020",
+          "v21Name": "residential  ·  CMAB 46674",
+          "kind": "building",
+          "molId": "mid_ov_52"
+        },
+        {
+          "v21_center": [
+            -30.9,
+            368.4
+          ],
+          "v21_z0": -0.06,
+          "mol_xz": [
+            -49.78,
+            -368.47
+          ],
+          "size": [
+            55.37,
+            20.23,
+            21.02
+          ],
+          "faces": 1535,
+          "nodeName": "v21_mid_buildings_021",
+          "v21Name": "residential  ·  CMAB 46675",
+          "kind": "building",
+          "molId": "mid_ov_140"
+        }
+      ]
+    },
+    "v21_east_buildings": {
+      "id": "v21_east_buildings",
+      "url": "/models/v21/v21_east_buildings.glb",
+      "glb_kb": 8319.5,
+      "faces": 573034,
+      "nodes": [
+        {
+          "v21_center": [
+            800.58,
+            -60.61
+          ],
+          "v21_z0": 1.11,
+          "mol_xz": [
+            780.96,
+            60.58
+          ],
+          "size": [
+            62.39,
+            26.19,
+            54.72
+          ],
+          "faces": 6922,
+          "nodeName": "v21_east_buildings_000",
+          "v21Name": "东区学生活动中心  ·  OSM 267624861",
+          "kind": "building",
+          "molId": "east_canteen"
+        },
+        {
+          "v21_center": [
+            514.93,
+            -8.84
+          ],
+          "v21_z0": 0.63,
+          "mol_xz": [
+            495.56,
+            8.81
+          ],
+          "size": [
+            79.67,
+            22.57,
+            24.17
+          ],
+          "faces": 7390,
+          "nodeName": "v21_east_buildings_001",
+          "v21Name": "320 学生公寓  ·  OSM 267624863",
+          "kind": "building",
+          "molId": "east_osm_267624863_65"
+        },
+        {
+          "v21_center": [
+            516.97,
+            -51.48
+          ],
+          "v21_z0": 0.63,
+          "mol_xz": [
+            497.6,
+            51.45
+          ],
+          "size": [
+            79.64,
+            22.57,
+            21.14
+          ],
+          "faces": 7413,
+          "nodeName": "v21_east_buildings_002",
+          "v21Name": "321 学生公寓  ·  OSM 267624864",
+          "kind": "building",
+          "molId": "east_osm_267624864_66"
+        },
+        {
+          "v21_center": [
+            521.09,
+            -90.13
+          ],
+          "v21_z0": 0.63,
+          "mol_xz": [
+            501.72,
+            90.11
+          ],
+          "size": [
+            75.94,
+            22.57,
+            18.36
+          ],
+          "faces": 6803,
+          "nodeName": "v21_east_buildings_003",
+          "v21Name": "322 学生公寓  ·  OSM 267624865",
+          "kind": "building",
+          "molId": "east_osm_267624865_67"
+        },
+        {
+          "v21_center": [
+            522.39,
+            -125.17
+          ],
+          "v21_z0": 0.97,
+          "mol_xz": [
+            503.02,
+            125.15
+          ],
+          "size": [
+            79.04,
+            22.23,
+            20.23
+          ],
+          "faces": 6962,
+          "nodeName": "v21_east_buildings_004",
+          "v21Name": "323 学生公寓  ·  OSM 267624866",
+          "kind": "building",
+          "molId": "east_osm_267624866_68"
+        },
+        {
+          "v21_center": [
+            557.39,
+            361.72
+          ],
+          "v21_z0": -1.72,
+          "mol_xz": [
+            537.98,
+            -361.79
+          ],
+          "size": [
+            85.47,
+            16.94,
+            124.77
+          ],
+          "faces": 5206,
+          "nodeName": "v21_east_buildings_005",
+          "v21Name": "高科技广场（北区）  ·  OSM 267646978",
+          "kind": "building",
+          "molId": "east_osm_267646978_69"
+        },
+        {
+          "v21_center": [
+            950.0,
+            452.08
+          ],
+          "v21_z0": -2.74,
+          "mol_xz": [
+            930.24,
+            -452.15
+          ],
+          "size": [
+            67.02,
+            19.94,
+            63.39
+          ],
+          "faces": 4930,
+          "nodeName": "v21_east_buildings_006",
+          "v21Name": "科研楼  ·  OSM 267646979",
+          "kind": "building",
+          "molId": "east_osm_267646979_70"
+        },
+        {
+          "v21_center": [
+            739.53,
+            156.67
+          ],
+          "v21_z0": -0.9,
+          "mol_xz": [
+            719.96,
+            -156.72
+          ],
+          "size": [
+            35.38,
+            12.46,
+            29.17
+          ],
+          "faces": 2844,
+          "nodeName": "v21_east_buildings_007",
+          "v21Name": "203 水上报告厅  ·  OSM 267646980",
+          "kind": "building",
+          "molId": "east_water_report_hall"
+        },
+        {
+          "v21_center": [
+            360.12,
+            2.41
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            340.89,
+            -2.44
+          ],
+          "size": [
+            63.96,
+            19.25,
+            143.84
+          ],
+          "faces": 6617,
+          "nodeName": "v21_east_buildings_008",
+          "v21Name": "高科技广场（南区）  ·  OSM 268836823",
+          "kind": "building",
+          "molId": "east_osm_268836823_73"
+        },
+        {
+          "v21_center": [
+            313.35,
+            -140.36
+          ],
+          "v21_z0": 2.08,
+          "mol_xz": [
+            294.17,
+            140.33
+          ],
+          "size": [
+            46.54,
+            26.45,
+            146.16
+          ],
+          "faces": 9918,
+          "nodeName": "v21_east_buildings_009",
+          "v21Name": "高科技广场（南区）  ·  OSM 268836824",
+          "kind": "building",
+          "molId": "east_osm_268836824_74"
+        },
+        {
+          "v21_center": [
+            420.65,
+            73.44
+          ],
+          "v21_z0": 2.07,
+          "mol_xz": [
+            401.37,
+            -73.48
+          ],
+          "size": [
+            55.83,
+            27.35,
+            42.73
+          ],
+          "faces": 5722,
+          "nodeName": "v21_east_buildings_010",
+          "v21Name": "物理楼  ·  OSM 270334645",
+          "kind": "building",
+          "molId": "east_osm_270334645_78"
+        },
+        {
+          "v21_center": [
+            427.85,
+            60.47
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            408.56,
+            -60.51
+          ],
+          "size": [
+            16.77,
+            25.66,
+            18.84
+          ],
+          "faces": 1648,
+          "nodeName": "v21_east_buildings_011",
+          "v21Name": "陶瓷艺术中心  ·  OSM 270334647",
+          "kind": "building",
+          "molId": "east_osm_270334647_79"
+        },
+        {
+          "v21_center": [
+            553.11,
+            -222.45
+          ],
+          "v21_z0": 2.08,
+          "mol_xz": [
+            533.71,
+            222.43
+          ],
+          "size": [
+            37.2,
+            29.89,
+            37.85
+          ],
+          "faces": 4994,
+          "nodeName": "v21_east_buildings_012",
+          "v21Name": "学生服务中心  ·  OSM 270334648",
+          "kind": "building",
+          "molId": "east_osm_270334648_80"
+        },
+        {
+          "v21_center": [
+            544.39,
+            -158.08
+          ],
+          "v21_z0": 1.84,
+          "mol_xz": [
+            525.0,
+            158.06
+          ],
+          "size": [
+            38.35,
+            15.27,
+            29.35
+          ],
+          "faces": 1939,
+          "nodeName": "v21_east_buildings_013",
+          "v21Name": "国际学院（国际合作与交流部）  ·  OSM 270334649",
+          "kind": "building",
+          "molId": "east_osm_270334649_81"
+        },
+        {
+          "v21_center": [
+            783.29,
+            472.2
+          ],
+          "v21_z0": -1.67,
+          "mol_xz": [
+            763.68,
+            -472.28
+          ],
+          "size": [
+            84.38,
+            51.01,
+            28.35
+          ],
+          "faces": 19347,
+          "nodeName": "v21_east_buildings_014",
+          "v21Name": "教学行政楼  ·  OSM 270537512",
+          "kind": "building",
+          "molId": "east_teach_admin"
+        },
+        {
+          "v21_center": [
+            904.68,
+            478.4
+          ],
+          "v21_z0": -2.63,
+          "mol_xz": [
+            884.96,
+            -478.48
+          ],
+          "size": [
+            81.6,
+            50.82,
+            24.58
+          ],
+          "faces": 17542,
+          "nodeName": "v21_east_buildings_015",
+          "v21Name": "管理科学教学科研楼  ·  OSM 270537513",
+          "kind": "building",
+          "molId": "east_management_science"
+        },
+        {
+          "v21_center": [
+            852.47,
+            477.19
+          ],
+          "v21_z0": -2.0,
+          "mol_xz": [
+            832.8,
+            -477.27
+          ],
+          "size": [
+            31.37,
+            23.28,
+            21.58
+          ],
+          "faces": 1613,
+          "nodeName": "v21_east_buildings_016",
+          "v21Name": "管理学院MBA中心  ·  OSM 270537514",
+          "kind": "building",
+          "molId": "east_osm_270537514_86"
+        },
+        {
+          "v21_center": [
+            676.46,
+            384.71
+          ],
+          "v21_z0": -1.72,
+          "mol_xz": [
+            656.95,
+            -384.78
+          ],
+          "size": [
+            58.01,
+            17.0,
+            44.24
+          ],
+          "faces": 4535,
+          "nodeName": "v21_east_buildings_017",
+          "v21Name": "专家楼  ·  OSM 270537516",
+          "kind": "building",
+          "molId": "east_osm_270537516_87"
+        },
+        {
+          "v21_center": [
+            698.44,
+            -32.57
+          ],
+          "v21_z0": 0.7,
+          "mol_xz": [
+            678.91,
+            32.54
+          ],
+          "size": [
+            89.08,
+            19.01,
+            41.72
+          ],
+          "faces": 17112,
+          "nodeName": "v21_east_buildings_018",
+          "v21Name": "218 行政楼  ·  校核 271365631",
+          "kind": "building",
+          "molId": "east_admin218"
+        },
+        {
+          "v21_center": [
+            711.0,
+            -113.21
+          ],
+          "v21_z0": 0.63,
+          "mol_xz": [
+            691.45,
+            113.19
+          ],
+          "size": [
+            77.66,
+            17.5,
+            32.13
+          ],
+          "faces": 8111,
+          "nodeName": "v21_east_buildings_019",
+          "v21Name": "校史馆  ·  OSM 271365634",
+          "kind": "building",
+          "molId": "east_history_museum"
+        },
+        {
+          "v21_center": [
+            800.17,
+            -112.25
+          ],
+          "v21_z0": 1.4,
+          "mol_xz": [
+            780.54,
+            112.23
+          ],
+          "size": [
+            58.8,
+            17.64,
+            15.93
+          ],
+          "faces": 2898,
+          "nodeName": "v21_east_buildings_020",
+          "v21Name": "服务楼  ·  OSM 271365637",
+          "kind": "building",
+          "molId": "east_osm_271365637_94"
+        },
+        {
+          "v21_center": [
+            708.9,
+            -217.72
+          ],
+          "v21_z0": 1.7,
+          "mol_xz": [
+            689.36,
+            217.7
+          ],
+          "size": [
+            68.42,
+            21.35,
+            22.18
+          ],
+          "faces": 6660,
+          "nodeName": "v21_east_buildings_021",
+          "v21Name": "222 学生公寓（原四教东北楼）  ·  OSM 271958258",
+          "kind": "building",
+          "molId": "east_osm_271958258_95"
+        },
+        {
+          "v21_center": [
+            796.0,
+            -142.67
+          ],
+          "v21_z0": 1.42,
+          "mol_xz": [
+            776.38,
+            142.65
+          ],
+          "size": [
+            66.2,
+            28.7,
+            23.94
+          ],
+          "faces": 5952,
+          "nodeName": "v21_east_buildings_022",
+          "v21Name": "档案馆  ·  OSM 271958263",
+          "kind": "building",
+          "molId": "east_osm_271958263_99"
+        },
+        {
+          "v21_center": [
+            511.6,
+            -152.78
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            492.23,
+            152.76
+          ],
+          "size": [
+            22.51,
+            15.26,
+            13.8
+          ],
+          "faces": 1083,
+          "nodeName": "v21_east_buildings_023",
+          "v21Name": "浴室  ·  OSM 271958264",
+          "kind": "building",
+          "molId": "east_osm_271958264_100"
+        },
+        {
+          "v21_center": [
+            622.0,
+            -227.03
+          ],
+          "v21_z0": 2.07,
+          "mol_xz": [
+            602.53,
+            227.01
+          ],
+          "size": [
+            65.94,
+            21.3,
+            25.02
+          ],
+          "faces": 6339,
+          "nodeName": "v21_east_buildings_024",
+          "v21Name": "230 学生公寓（原四教西北楼）  ·  OSM 271958268",
+          "kind": "building",
+          "molId": "east_osm_271958268_102"
+        },
+        {
+          "v21_center": [
+            533.79,
+            -309.44
+          ],
+          "v21_z0": 2.29,
+          "mol_xz": [
+            514.4,
+            309.44
+          ],
+          "size": [
+            75.56,
+            16.87,
+            53.28
+          ],
+          "faces": 2634,
+          "nodeName": "v21_east_buildings_025",
+          "v21Name": "礼堂  ·  OSM 271958271",
+          "kind": "building",
+          "molId": "east_great_hall"
+        },
+        {
+          "v21_center": [
+            350.95,
+            -188.83
+          ],
+          "v21_z0": 2.08,
+          "mol_xz": [
+            331.74,
+            188.82
+          ],
+          "size": [
+            61.55,
+            25.37,
+            25.67
+          ],
+          "faces": 4880,
+          "nodeName": "v21_east_buildings_026",
+          "v21Name": "羽毛球馆  ·  OSM 271959067",
+          "kind": "building",
+          "molId": "east_osm_271959067_103"
+        },
+        {
+          "v21_center": [
+            644.64,
+            38.89
+          ],
+          "v21_z0": 0.7,
+          "mol_xz": [
+            625.15,
+            -38.93
+          ],
+          "size": [
+            118.67,
+            18.06,
+            38.46
+          ],
+          "faces": 14098,
+          "nodeName": "v21_east_buildings_027",
+          "v21Name": "207 楼（原图书馆）  ·  OSM 284161540",
+          "kind": "building",
+          "molId": "east_old_library"
+        },
+        {
+          "v21_center": [
+            648.89,
+            -1.72
+          ],
+          "v21_z0": 0.7,
+          "mol_xz": [
+            629.4,
+            1.68
+          ],
+          "size": [
+            123.58,
+            27.66,
+            46.27
+          ],
+          "faces": 41404,
+          "nodeName": "v21_east_buildings_028",
+          "v21Name": "东区图书馆  ·  OSM 284161541",
+          "kind": "building",
+          "molId": "east_library"
+        },
+        {
+          "v21_center": [
+            783.1,
+            10.76
+          ],
+          "v21_z0": 0.55,
+          "mol_xz": [
+            763.49,
+            -10.8
+          ],
+          "size": [
+            77.4,
+            16.67,
+            52.39
+          ],
+          "faces": 4140,
+          "nodeName": "v21_east_buildings_029",
+          "v21Name": "208 东区学生食堂  ·  OSM 284161542",
+          "kind": "building",
+          "molId": "east_osm_284161542_106"
+        },
+        {
+          "v21_center": [
+            335.21,
+            -390.01
+          ],
+          "v21_z0": 4.02,
+          "mol_xz": [
+            316.0,
+            390.01
+          ],
+          "size": [
+            71.91,
+            22.79,
+            57.0
+          ],
+          "faces": 5846,
+          "nodeName": "v21_east_buildings_030",
+          "v21Name": "校医院综合楼  ·  OSM 285860077",
+          "kind": "building",
+          "molId": "east_osm_285860077_107"
+        },
+        {
+          "v21_center": [
+            405.38,
+            -431.75
+          ],
+          "v21_z0": 4.13,
+          "mol_xz": [
+            386.11,
+            431.75
+          ],
+          "size": [
+            4.91,
+            3.24,
+            4.29
+          ],
+          "faces": 246,
+          "nodeName": "v21_east_buildings_031",
+          "v21Name": "校医院旁 · 蓝顶单层附房  ·  校核 285860078",
+          "kind": "building",
+          "molId": "east_osm_285860078_108"
+        },
+        {
+          "v21_center": [
+            391.28,
+            -361.26
+          ],
+          "v21_z0": 3.76,
+          "mol_xz": [
+            372.03,
+            361.25
+          ],
+          "size": [
+            27.26,
+            12.77,
+            21.0
+          ],
+          "faces": 1476,
+          "nodeName": "v21_east_buildings_032",
+          "v21Name": "化学品存放仓库  ·  OSM 285860079",
+          "kind": "building",
+          "molId": "east_osm_285860079_109"
+        },
+        {
+          "v21_center": [
+            454.93,
+            -389.22
+          ],
+          "v21_z0": 3.41,
+          "mol_xz": [
+            435.62,
+            389.22
+          ],
+          "size": [
+            44.83,
+            19.9,
+            51.47
+          ],
+          "faces": 5071,
+          "nodeName": "v21_east_buildings_033",
+          "v21Name": "化学与材料科学学院  ·  OSM 290097999",
+          "kind": "building",
+          "molId": "east_osm_290097999_115"
+        },
+        {
+          "v21_center": [
+            601.69,
+            -416.72
+          ],
+          "v21_z0": 2.27,
+          "mol_xz": [
+            582.25,
+            416.72
+          ],
+          "size": [
+            53.3,
+            19.33,
+            34.32
+          ],
+          "faces": 3582,
+          "nodeName": "v21_east_buildings_034",
+          "v21Name": "计算小楼  ·  OSM 290098001",
+          "kind": "building",
+          "molId": "east_osm_290098001_116"
+        },
+        {
+          "v21_center": [
+            419.69,
+            -313.98
+          ],
+          "v21_z0": 2.55,
+          "mol_xz": [
+            400.41,
+            313.97
+          ],
+          "size": [
+            118.75,
+            15.27,
+            57.55
+          ],
+          "faces": 7647,
+          "nodeName": "v21_east_buildings_035",
+          "v21Name": "环境与资源楼  ·  OSM 298742273",
+          "kind": "building",
+          "molId": "east_osm_298742273_153"
+        },
+        {
+          "v21_center": [
+            675.83,
+            -367.77
+          ],
+          "v21_z0": 1.48,
+          "mol_xz": [
+            656.32,
+            367.77
+          ],
+          "size": [
+            83.22,
+            24.38,
+            22.38
+          ],
+          "faces": 5670,
+          "nodeName": "v21_east_buildings_036",
+          "v21Name": "数学科学学院  ·  OSM 298766164",
+          "kind": "building",
+          "molId": "east_osm_298766164_154"
+        },
+        {
+          "v21_center": [
+            528.97,
+            -389.76
+          ],
+          "v21_z0": 2.77,
+          "mol_xz": [
+            509.59,
+            389.76
+          ],
+          "size": [
+            54.46,
+            22.39,
+            56.98
+          ],
+          "faces": 5058,
+          "nodeName": "v21_east_buildings_037",
+          "v21Name": "近代物理系  ·  OSM 298766431",
+          "kind": "building",
+          "molId": "east_osm_298766431_155"
+        },
+        {
+          "v21_center": [
+            546.44,
+            -192.16
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            527.05,
+            192.14
+          ],
+          "size": [
+            32.2,
+            21.95,
+            16.01
+          ],
+          "faces": 2167,
+          "nodeName": "v21_east_buildings_038",
+          "v21Name": "能源保障中心  ·  OSM 298766878",
+          "kind": "building",
+          "molId": "east_osm_298766878_156"
+        },
+        {
+          "v21_center": [
+            472.0,
+            219.61
+          ],
+          "v21_z0": 1.12,
+          "mol_xz": [
+            452.67,
+            -219.67
+          ],
+          "size": [
+            73.18,
+            24.82,
+            108.23
+          ],
+          "faces": 7520,
+          "nodeName": "v21_east_buildings_039",
+          "v21Name": "高科技广场（北区）  ·  OSM 306371639",
+          "kind": "building",
+          "molId": "east_osm_306371639_158"
+        },
+        {
+          "v21_center": [
+            507.49,
+            236.01
+          ],
+          "v21_z0": 1.1,
+          "mol_xz": [
+            488.12,
+            -236.07
+          ],
+          "size": [
+            17.56,
+            15.13,
+            45.87
+          ],
+          "faces": 1834,
+          "nodeName": "v21_east_buildings_040",
+          "v21Name": "校车队  ·  OSM 306371640",
+          "kind": "building",
+          "molId": "east_osm_306371640_159"
+        },
+        {
+          "v21_center": [
+            502.12,
+            206.68
+          ],
+          "v21_z0": 2.23,
+          "mol_xz": [
+            482.77,
+            -206.73
+          ],
+          "size": [
+            50.57,
+            23.43,
+            16.23
+          ],
+          "faces": 3023,
+          "nodeName": "v21_east_buildings_041",
+          "v21Name": "yes  ·  OSM 306371641",
+          "kind": "building",
+          "molId": "east_osm_306371641_160"
+        },
+        {
+          "v21_center": [
+            540.59,
+            202.47
+          ],
+          "v21_z0": 1.02,
+          "mol_xz": [
+            521.2,
+            -202.53
+          ],
+          "size": [
+            11.07,
+            11.11,
+            25.18
+          ],
+          "faces": 610,
+          "nodeName": "v21_east_buildings_042",
+          "v21Name": "yes  ·  OSM 306371643",
+          "kind": "building",
+          "molId": "east_osm_306371643_161"
+        },
+        {
+          "v21_center": [
+            729.73,
+            -267.94
+          ],
+          "v21_z0": 1.34,
+          "mol_xz": [
+            710.17,
+            267.93
+          ],
+          "size": [
+            86.87,
+            38.02,
+            31.99
+          ],
+          "faces": 17025,
+          "nodeName": "v21_east_buildings_043",
+          "v21Name": "物质科学教研A楼  ·  OSM 686068242",
+          "kind": "building",
+          "molId": "east_material_science_a"
+        },
+        {
+          "v21_center": [
+            810.26,
+            -285.67
+          ],
+          "v21_z0": 1.07,
+          "mol_xz": [
+            790.62,
+            285.66
+          ],
+          "size": [
+            79.48,
+            65.11,
+            76.22
+          ],
+          "faces": 28721,
+          "nodeName": "v21_east_buildings_044",
+          "v21Name": "物质科学教研B楼  ·  OSM 686068854",
+          "kind": "building",
+          "molId": "east_material_science_b"
+        },
+        {
+          "v21_center": [
+            820.51,
+            -336.13
+          ],
+          "v21_z0": 1.07,
+          "mol_xz": [
+            800.86,
+            336.13
+          ],
+          "size": [
+            82.94,
+            64.97,
+            34.61
+          ],
+          "faces": 29145,
+          "nodeName": "v21_east_buildings_045",
+          "v21Name": "物质科学教研C楼  ·  OSM 686069052",
+          "kind": "building",
+          "molId": "east_material_science_c"
+        },
+        {
+          "v21_center": [
+            413.84,
+            -246.7
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            394.56,
+            246.69
+          ],
+          "size": [
+            30.63,
+            10.26,
+            14.04
+          ],
+          "faces": 865,
+          "nodeName": "v21_east_buildings_046",
+          "v21Name": "化学与材料科学学院行政楼  ·  OSM 686072850",
+          "kind": "building",
+          "molId": "east_osm_686072850_245"
+        },
+        {
+          "v21_center": [
+            348.02,
+            -160.98
+          ],
+          "v21_z0": 2.08,
+          "mol_xz": [
+            328.8,
+            160.96
+          ],
+          "size": [
+            61.58,
+            22.19,
+            31.34
+          ],
+          "faces": 4081,
+          "nodeName": "v21_east_buildings_047",
+          "v21Name": "人文与社会科学学院  ·  OSM 1135310336",
+          "kind": "building",
+          "molId": "east_osm_1135310336_249"
+        },
+        {
+          "v21_center": [
+            734.05,
+            103.34
+          ],
+          "v21_z0": -0.74,
+          "mol_xz": [
+            714.49,
+            -103.38
+          ],
+          "size": [
+            17.0,
+            14.4,
+            50.13
+          ],
+          "faces": 1725,
+          "nodeName": "v21_east_buildings_048",
+          "v21Name": "204 少年班学院  ·  OSM 1135310337",
+          "kind": "building",
+          "molId": "east_osm_1135310337_250"
+        },
+        {
+          "v21_center": [
+            841.77,
+            -426.49
+          ],
+          "v21_z0": 1.14,
+          "mol_xz": [
+            822.11,
+            426.49
+          ],
+          "size": [
+            105.92,
+            51.98,
+            87.49
+          ],
+          "faces": 45739,
+          "nodeName": "v21_east_buildings_049",
+          "v21Name": "地球和空间科学前沿研究中心  ·  OSM 1135310338",
+          "kind": "building",
+          "molId": "east_osm_1135310338_251"
+        },
+        {
+          "v21_center": [
+            679.5,
+            -420.8
+          ],
+          "v21_z0": 1.51,
+          "mol_xz": [
+            659.98,
+            420.81
+          ],
+          "size": [
+            86.26,
+            74.94,
+            69.12
+          ],
+          "faces": 36100,
+          "nodeName": "v21_east_buildings_050",
+          "v21Name": "理化大楼  ·  OSM 1135310341",
+          "kind": "building",
+          "molId": "east_osm_1135310341_252"
+        },
+        {
+          "v21_center": [
+            455.05,
+            -169.75
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            435.74,
+            169.73
+          ],
+          "size": [
+            37.55,
+            17.55,
+            33.53
+          ],
+          "faces": 3838,
+          "nodeName": "v21_east_buildings_051",
+          "v21Name": "可再生资源与洁净能源实验室  ·  OSM 1135310342",
+          "kind": "building",
+          "molId": "east_osm_1135310342_253"
+        },
+        {
+          "v21_center": [
+            580.25,
+            -360.83
+          ],
+          "v21_z0": 2.31,
+          "mol_xz": [
+            560.83,
+            360.83
+          ],
+          "size": [
+            57.19,
+            20.79,
+            31.9
+          ],
+          "faces": 4283,
+          "nodeName": "v21_east_buildings_052",
+          "v21Name": "单分子科学楼  ·  OSM 1135310347",
+          "kind": "building",
+          "molId": "east_osm_1135310347_254"
+        },
+        {
+          "v21_center": [
+            523.16,
+            -427.55
+          ],
+          "v21_z0": 3.15,
+          "mol_xz": [
+            503.79,
+            427.56
+          ],
+          "size": [
+            36.62,
+            22.4,
+            21.95
+          ],
+          "faces": 2678,
+          "nodeName": "v21_east_buildings_053",
+          "v21Name": "化学实验楼  ·  OSM 1135310348",
+          "kind": "building",
+          "molId": "east_osm_1135310348_255"
+        },
+        {
+          "v21_center": [
+            386.57,
+            -407.5
+          ],
+          "v21_z0": 3.99,
+          "mol_xz": [
+            367.32,
+            407.5
+          ],
+          "size": [
+            35.52,
+            9.22,
+            32.6
+          ],
+          "faces": 5548,
+          "nodeName": "v21_east_buildings_054",
+          "v21Name": "校医院门诊楼  ·  校核 1135310349",
+          "kind": "building",
+          "molId": "east_osm_1135310349_256"
+        },
+        {
+          "v21_center": [
+            614.0,
+            410.0
+          ],
+          "v21_z0": -1.41,
+          "mol_xz": [
+            594.54,
+            -410.07
+          ],
+          "size": [
+            16.86,
+            7.39,
+            3.69
+          ],
+          "faces": 26,
+          "nodeName": "v21_east_buildings_055",
+          "v21Name": "中国科学技术大学老北门  ·  OSM 1135310350",
+          "kind": "building",
+          "molId": "east_osm_1135310350_257"
+        },
+        {
+          "v21_center": [
+            949.94,
+            404.8
+          ],
+          "v21_z0": -2.33,
+          "mol_xz": [
+            930.18,
+            -404.88
+          ],
+          "size": [
+            69.62,
+            22.19,
+            11.1
+          ],
+          "faces": 3817,
+          "nodeName": "v21_east_buildings_056",
+          "v21Name": "固态量子芯片实验室  ·  OSM 1135310364",
+          "kind": "building",
+          "molId": "east_osm_1135310364_265"
+        },
+        {
+          "v21_center": [
+            833.37,
+            191.35
+          ],
+          "v21_z0": -1.44,
+          "mol_xz": [
+            813.71,
+            -191.4
+          ],
+          "size": [
+            16.5,
+            18.28,
+            18.15
+          ],
+          "faces": 1206,
+          "nodeName": "v21_east_buildings_057",
+          "v21Name": "退休教职工活动中心  ·  OSM 1135360046",
+          "kind": "building",
+          "molId": "east_osm_1135360046_280"
+        },
+        {
+          "v21_center": [
+            790.72,
+            -304.45
+          ],
+          "v21_z0": 1.15,
+          "mol_xz": [
+            771.1,
+            304.44
+          ],
+          "size": [
+            21.5,
+            9.6,
+            40.79
+          ],
+          "faces": 1243,
+          "nodeName": "v21_east_buildings_058",
+          "v21Name": "裙楼  ·  OSM 1135360053",
+          "kind": "building",
+          "molId": "east_osm_1135360053_286"
+        },
+        {
+          "v21_center": [
+            348.43,
+            -120.79
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            329.21,
+            120.76
+          ],
+          "size": [
+            39.08,
+            20.66,
+            36.59
+          ],
+          "faces": 3734,
+          "nodeName": "v21_east_buildings_059",
+          "v21Name": "体育教学部  ·  OSM 1135360068",
+          "kind": "building",
+          "molId": "east_osm_1135360068_295"
+        },
+        {
+          "v21_center": [
+            679.72,
+            -435.3
+          ],
+          "v21_z0": 75.73,
+          "mol_xz": [
+            660.2,
+            435.3
+          ],
+          "size": [
+            12.0,
+            10.0,
+            12.0
+          ],
+          "faces": 411,
+          "nodeName": "v21_east_buildings_060",
+          "v21Name": "天文学系天文台  ·  OSM 1135725449",
+          "kind": "building",
+          "molId": "east_osm_1135725449_318"
+        },
+        {
+          "v21_center": [
+            475.46,
+            67.87
+          ],
+          "v21_z0": 2.05,
+          "mol_xz": [
+            456.13,
+            -67.91
+          ],
+          "size": [
+            13.13,
+            4.17,
+            13.88
+          ],
+          "faces": 237,
+          "nodeName": "v21_east_buildings_061",
+          "v21Name": "Cu放射源  ·  OSM 1135842417",
+          "kind": "building",
+          "molId": "east_osm_1135842417_319"
+        },
+        {
+          "v21_center": [
+            619.84,
+            -194.65
+          ],
+          "v21_z0": 2.11,
+          "mol_xz": [
+            600.37,
+            194.64
+          ],
+          "size": [
+            68.03,
+            21.24,
+            20.59
+          ],
+          "faces": 2694,
+          "nodeName": "v21_east_buildings_062",
+          "v21Name": "229# 学生公寓  ·  OSM 270048432",
+          "kind": "building",
+          "molId": "east_osm_270048432_75"
+        },
+        {
+          "v21_center": [
+            710.54,
+            -180.47
+          ],
+          "v21_z0": 1.78,
+          "mol_xz": [
+            691.0,
+            180.45
+          ],
+          "size": [
+            69.66,
+            19.97,
+            28.08
+          ],
+          "faces": 3084,
+          "nodeName": "v21_east_buildings_063",
+          "v21Name": "221# 学生公寓  ·  OSM 270048433",
+          "kind": "building",
+          "molId": "east_osm_270048433_76"
+        },
+        {
+          "v21_center": [
+            791.95,
+            -216.06
+          ],
+          "v21_z0": 1.32,
+          "mol_xz": [
+            772.33,
+            216.05
+          ],
+          "size": [
+            51.46,
+            21.28,
+            19.57
+          ],
+          "faces": 2119,
+          "nodeName": "v21_east_buildings_064",
+          "v21Name": "216# 学生公寓  ·  OSM 270048434",
+          "kind": "building",
+          "molId": "east_osm_270048434_77"
+        },
+        {
+          "v21_center": [
+            796.27,
+            -178.37
+          ],
+          "v21_z0": 1.36,
+          "mol_xz": [
+            776.65,
+            178.35
+          ],
+          "size": [
+            65.09,
+            21.34,
+            20.06
+          ],
+          "faces": 2615,
+          "nodeName": "v21_east_buildings_065",
+          "v21Name": "215# 学生公寓  ·  OSM 271958260",
+          "kind": "building",
+          "molId": "east_osm_271958260_96"
+        },
+        {
+          "v21_center": [
+            784.97,
+            -165.68
+          ],
+          "v21_z0": 1.56,
+          "mol_xz": [
+            765.36,
+            165.66
+          ],
+          "size": [
+            29.55,
+            22.12,
+            17.54
+          ],
+          "faces": 585,
+          "nodeName": "v21_east_buildings_066",
+          "v21Name": "yes  ·  OSM 271958261",
+          "kind": "building",
+          "molId": "east_osm_271958261_97"
+        },
+        {
+          "v21_center": [
+            820.8,
+            -162.79
+          ],
+          "v21_z0": 1.41,
+          "mol_xz": [
+            801.15,
+            162.77
+          ],
+          "size": [
+            13.65,
+            7.7,
+            13.88
+          ],
+          "faces": 181,
+          "nodeName": "v21_east_buildings_067",
+          "v21Name": "yes  ·  OSM 271958262",
+          "kind": "building",
+          "molId": "east_osm_271958262_98"
+        },
+        {
+          "v21_center": [
+            489.03,
+            -162.39
+          ],
+          "v21_z0": 2.15,
+          "mol_xz": [
+            469.69,
+            162.37
+          ],
+          "size": [
+            12.48,
+            7.57,
+            10.31
+          ],
+          "faces": 118,
+          "nodeName": "v21_east_buildings_068",
+          "v21Name": "retail  ·  OSM 271958265",
+          "kind": "building",
+          "molId": "east_osm_271958265_101"
+        },
+        {
+          "v21_center": [
+            344.93,
+            -232.93
+          ],
+          "v21_z0": 2.08,
+          "mol_xz": [
+            325.71,
+            232.91
+          ],
+          "size": [
+            85.1,
+            25.3,
+            60.46
+          ],
+          "faces": 3033,
+          "nodeName": "v21_east_buildings_069",
+          "v21Name": "研究生公寓 364# 365#  ·  OSM 271959068",
+          "kind": "building",
+          "molId": "east_osm_271959068_104"
+        },
+        {
+          "v21_center": [
+            306.64,
+            -299.57
+          ],
+          "v21_z0": 3.58,
+          "mol_xz": [
+            287.46,
+            299.56
+          ],
+          "size": [
+            44.68,
+            26.38,
+            26.67
+          ],
+          "faces": 1652,
+          "nodeName": "v21_east_buildings_070",
+          "v21Name": "学生公寓 366#  ·  OSM 290097996",
+          "kind": "building",
+          "molId": "east_osm_290097996_112"
+        },
+        {
+          "v21_center": [
+            311.36,
+            -329.1
+          ],
+          "v21_z0": 4.0,
+          "mol_xz": [
+            292.17,
+            329.1
+          ],
+          "size": [
+            39.95,
+            14.19,
+            40.43
+          ],
+          "faces": 1181,
+          "nodeName": "v21_east_buildings_071",
+          "v21Name": "学生公寓 367#  ·  OSM 290097997",
+          "kind": "building",
+          "molId": "east_osm_290097997_113"
+        },
+        {
+          "v21_center": [
+            283.14,
+            -321.85
+          ],
+          "v21_z0": 4.91,
+          "mol_xz": [
+            263.98,
+            321.85
+          ],
+          "size": [
+            19.43,
+            25.18,
+            50.13
+          ],
+          "faces": 1028,
+          "nodeName": "v21_east_buildings_072",
+          "v21Name": "yes  ·  OSM 290097998",
+          "kind": "building",
+          "molId": "east_osm_290097998_114"
+        },
+        {
+          "v21_center": [
+            762.08,
+            297.88
+          ],
+          "v21_z0": -1.52,
+          "mol_xz": [
+            742.49,
+            -297.94
+          ],
+          "size": [
+            66.65,
+            21.22,
+            20.41
+          ],
+          "faces": 2071,
+          "nodeName": "v21_east_buildings_073",
+          "v21Name": "1#  ·  OSM 298741849",
+          "kind": "building",
+          "molId": "east_osm_298741849_151"
+        },
+        {
+          "v21_center": [
+            758.53,
+            357.2
+          ],
+          "v21_z0": -1.58,
+          "mol_xz": [
+            738.95,
+            -357.27
+          ],
+          "size": [
+            67.39,
+            21.23,
+            19.74
+          ],
+          "faces": 2083,
+          "nodeName": "v21_east_buildings_074",
+          "v21Name": "2#  ·  OSM 298741850",
+          "kind": "building",
+          "molId": "east_osm_298741850_152"
+        },
+        {
+          "v21_center": [
+            522.41,
+            261.36
+          ],
+          "v21_z0": -0.47,
+          "mol_xz": [
+            503.04,
+            -261.42
+          ],
+          "size": [
+            21.96,
+            9.68,
+            12.85
+          ],
+          "faces": 217,
+          "nodeName": "v21_east_buildings_075",
+          "v21Name": "yes  ·  OSM 306371644",
+          "kind": "building",
+          "molId": "east_osm_306371644_162"
+        },
+        {
+          "v21_center": [
+            881.52,
+            373.39
+          ],
+          "v21_z0": -1.96,
+          "mol_xz": [
+            861.82,
+            -373.46
+          ],
+          "size": [
+            41.99,
+            18.19,
+            11.91
+          ],
+          "faces": 1087,
+          "nodeName": "v21_east_buildings_076",
+          "v21Name": "residential  ·  OSM 334120281",
+          "kind": "building",
+          "molId": "east_osm_334120281_165"
+        },
+        {
+          "v21_center": [
+            826.04,
+            371.17
+          ],
+          "v21_z0": -1.67,
+          "mol_xz": [
+            806.39,
+            -371.24
+          ],
+          "size": [
+            46.32,
+            18.16,
+            12.62
+          ],
+          "faces": 1158,
+          "nodeName": "v21_east_buildings_077",
+          "v21Name": "residential  ·  OSM 334120282",
+          "kind": "building",
+          "molId": "east_osm_334120282_166"
+        },
+        {
+          "v21_center": [
+            784.03,
+            340.51
+          ],
+          "v21_z0": -1.41,
+          "mol_xz": [
+            764.42,
+            -340.58
+          ],
+          "size": [
+            6.22,
+            4.07,
+            7.3
+          ],
+          "faces": 56,
+          "nodeName": "v21_east_buildings_078",
+          "v21Name": "yes  ·  OSM 334120554",
+          "kind": "building",
+          "molId": "east_osm_334120554_167"
+        },
+        {
+          "v21_center": [
+            785.21,
+            325.31
+          ],
+          "v21_z0": -1.4,
+          "mol_xz": [
+            765.59,
+            -325.38
+          ],
+          "size": [
+            6.05,
+            4.07,
+            7.37
+          ],
+          "faces": 56,
+          "nodeName": "v21_east_buildings_079",
+          "v21Name": "yes  ·  OSM 334120555",
+          "kind": "building",
+          "molId": "east_osm_334120555_168"
+        },
+        {
+          "v21_center": [
+            876.93,
+            347.25
+          ],
+          "v21_z0": -1.87,
+          "mol_xz": [
+            857.23,
+            -347.31
+          ],
+          "size": [
+            51.13,
+            18.26,
+            16.18
+          ],
+          "faces": 1283,
+          "nodeName": "v21_east_buildings_080",
+          "v21Name": "residential  ·  OSM 334120557",
+          "kind": "building",
+          "molId": "east_osm_334120557_170"
+        },
+        {
+          "v21_center": [
+            867.14,
+            29.01
+          ],
+          "v21_z0": -0.09,
+          "mol_xz": [
+            847.45,
+            -29.05
+          ],
+          "size": [
+            53.46,
+            20.35,
+            25.23
+          ],
+          "faces": 1887,
+          "nodeName": "v21_east_buildings_081",
+          "v21Name": "47#  ·  OSM 1135310352",
+          "kind": "building",
+          "molId": "east_osm_1135310352_258"
+        },
+        {
+          "v21_center": [
+            948.78,
+            254.71
+          ],
+          "v21_z0": -1.97,
+          "mol_xz": [
+            929.02,
+            -254.77
+          ],
+          "size": [
+            41.83,
+            12.68,
+            12.91
+          ],
+          "faces": 457,
+          "nodeName": "v21_east_buildings_082",
+          "v21Name": "yes  ·  OSM 1135310354",
+          "kind": "building",
+          "molId": "east_osm_1135310354_259"
+        },
+        {
+          "v21_center": [
+            944.76,
+            237.44
+          ],
+          "v21_z0": -1.99,
+          "mol_xz": [
+            925.01,
+            -237.5
+          ],
+          "size": [
+            34.61,
+            22.06,
+            23.86
+          ],
+          "faces": 813,
+          "nodeName": "v21_east_buildings_083",
+          "v21Name": "35#  ·  OSM 1135310355",
+          "kind": "building",
+          "molId": "east_osm_1135310355_260"
+        },
+        {
+          "v21_center": [
+            919.31,
+            198.76
+          ],
+          "v21_z0": -2.01,
+          "mol_xz": [
+            899.57,
+            -198.81
+          ],
+          "size": [
+            29.92,
+            13.58,
+            13.69
+          ],
+          "faces": 375,
+          "nodeName": "v21_east_buildings_084",
+          "v21Name": "36#  ·  OSM 1135310357",
+          "kind": "building",
+          "molId": "east_osm_1135310357_261"
+        },
+        {
+          "v21_center": [
+            934.06,
+            184.8
+          ],
+          "v21_z0": -2.01,
+          "mol_xz": [
+            914.32,
+            -184.85
+          ],
+          "size": [
+            61.46,
+            22.21,
+            18.08
+          ],
+          "faces": 1014,
+          "nodeName": "v21_east_buildings_085",
+          "v21Name": "37#  ·  OSM 1135310358",
+          "kind": "building",
+          "molId": "east_osm_1135310358_262"
+        },
+        {
+          "v21_center": [
+            952.39,
+            163.91
+          ],
+          "v21_z0": -1.89,
+          "mol_xz": [
+            932.63,
+            -163.96
+          ],
+          "size": [
+            41.54,
+            20.86,
+            16.71
+          ],
+          "faces": 822,
+          "nodeName": "v21_east_buildings_086",
+          "v21Name": "38#  ·  OSM 1135310359",
+          "kind": "building",
+          "molId": "east_osm_1135310359_263"
+        },
+        {
+          "v21_center": [
+            952.69,
+            146.55
+          ],
+          "v21_z0": -1.77,
+          "mol_xz": [
+            932.93,
+            -146.6
+          ],
+          "size": [
+            39.59,
+            22.21,
+            16.31
+          ],
+          "faces": 794,
+          "nodeName": "v21_east_buildings_087",
+          "v21Name": "39#  ·  OSM 1135310360",
+          "kind": "building",
+          "molId": "east_osm_1135310360_264"
+        },
+        {
+          "v21_center": [
+            937.38,
+            384.68
+          ],
+          "v21_z0": -2.18,
+          "mol_xz": [
+            917.63,
+            -384.75
+          ],
+          "size": [
+            41.18,
+            21.22,
+            13.41
+          ],
+          "faces": 1307,
+          "nodeName": "v21_east_buildings_088",
+          "v21Name": "23#  ·  OSM 1135310365",
+          "kind": "building",
+          "molId": "east_osm_1135310365_266"
+        },
+        {
+          "v21_center": [
+            968.52,
+            386.65
+          ],
+          "v21_z0": -2.22,
+          "mol_xz": [
+            948.74,
+            -386.72
+          ],
+          "size": [
+            16.07,
+            21.17,
+            14.87
+          ],
+          "faces": 494,
+          "nodeName": "v21_east_buildings_089",
+          "v21Name": "24#  ·  OSM 1135310366",
+          "kind": "building",
+          "molId": "east_osm_1135310366_267"
+        },
+        {
+          "v21_center": [
+            827.87,
+            275.55
+          ],
+          "v21_z0": -1.5,
+          "mol_xz": [
+            808.21,
+            -275.61
+          ],
+          "size": [
+            43.64,
+            21.15,
+            18.18
+          ],
+          "faces": 1324,
+          "nodeName": "v21_east_buildings_090",
+          "v21Name": "12#  ·  OSM 1135360036",
+          "kind": "building",
+          "molId": "east_osm_1135360036_273"
+        },
+        {
+          "v21_center": [
+            884.37,
+            277.65
+          ],
+          "v21_z0": -1.77,
+          "mol_xz": [
+            864.66,
+            -277.71
+          ],
+          "size": [
+            48.75,
+            21.29,
+            18.21
+          ],
+          "faces": 1504,
+          "nodeName": "v21_east_buildings_091",
+          "v21Name": "19#  ·  OSM 1135360037",
+          "kind": "building",
+          "molId": "east_osm_1135360037_274"
+        },
+        {
+          "v21_center": [
+            830.43,
+            254.34
+          ],
+          "v21_z0": -1.57,
+          "mol_xz": [
+            810.78,
+            -254.4
+          ],
+          "size": [
+            42.53,
+            21.21,
+            17.36
+          ],
+          "faces": 1324,
+          "nodeName": "v21_east_buildings_092",
+          "v21Name": "13#  ·  OSM 1135360038",
+          "kind": "building",
+          "molId": "east_osm_1135360038_275"
+        },
+        {
+          "v21_center": [
+            887.72,
+            254.18
+          ],
+          "v21_z0": -1.8,
+          "mol_xz": [
+            868.01,
+            -254.24
+          ],
+          "size": [
+            45.5,
+            21.32,
+            17.28
+          ],
+          "faces": 1367,
+          "nodeName": "v21_east_buildings_093",
+          "v21Name": "20#  ·  OSM 1135360039",
+          "kind": "building",
+          "molId": "east_osm_1135360039_276"
+        },
+        {
+          "v21_center": [
+            832.96,
+            227.05
+          ],
+          "v21_z0": -1.77,
+          "mol_xz": [
+            813.3,
+            -227.1
+          ],
+          "size": [
+            39.25,
+            21.37,
+            16.1
+          ],
+          "faces": 1306,
+          "nodeName": "v21_east_buildings_094",
+          "v21Name": "14#  ·  OSM 1135360044",
+          "kind": "building",
+          "molId": "east_osm_1135360044_278"
+        },
+        {
+          "v21_center": [
+            896.4,
+            232.07
+          ],
+          "v21_z0": -1.98,
+          "mol_xz": [
+            876.68,
+            -232.13
+          ],
+          "size": [
+            57.7,
+            21.39,
+            19.45
+          ],
+          "faces": 1674,
+          "nodeName": "v21_east_buildings_095",
+          "v21Name": "21#  ·  OSM 1135360045",
+          "kind": "building",
+          "molId": "east_osm_1135360045_279"
+        },
+        {
+          "v21_center": [
+            865.55,
+            196.47
+          ],
+          "v21_z0": -1.65,
+          "mol_xz": [
+            845.87,
+            -196.52
+          ],
+          "size": [
+            37.81,
+            21.39,
+            15.67
+          ],
+          "faces": 1127,
+          "nodeName": "v21_east_buildings_096",
+          "v21Name": "41#  ·  OSM 1135360047",
+          "kind": "building",
+          "molId": "east_osm_1135360047_281"
+        },
+        {
+          "v21_center": [
+            857.68,
+            163.7
+          ],
+          "v21_z0": -1.55,
+          "mol_xz": [
+            838.0,
+            -163.75
+          ],
+          "size": [
+            53.11,
+            21.38,
+            17.59
+          ],
+          "faces": 1632,
+          "nodeName": "v21_east_buildings_097",
+          "v21Name": "42#  ·  OSM 1135360048",
+          "kind": "building",
+          "molId": "east_osm_1135360048_282"
+        },
+        {
+          "v21_center": [
+            850.8,
+            142.71
+          ],
+          "v21_z0": -1.28,
+          "mol_xz": [
+            831.13,
+            -142.76
+          ],
+          "size": [
+            34.31,
+            17.37,
+            13.07
+          ],
+          "faces": 482,
+          "nodeName": "v21_east_buildings_098",
+          "v21Name": "43#  ·  OSM 1135360049",
+          "kind": "building",
+          "molId": "east_osm_1135360049_283"
+        },
+        {
+          "v21_center": [
+            864.73,
+            128.24
+          ],
+          "v21_z0": -1.27,
+          "mol_xz": [
+            845.04,
+            -128.28
+          ],
+          "size": [
+            57.83,
+            21.38,
+            17.58
+          ],
+          "faces": 1650,
+          "nodeName": "v21_east_buildings_099",
+          "v21Name": "44#  ·  OSM 1135360050",
+          "kind": "building",
+          "molId": "east_osm_1135360050_284"
+        },
+        {
+          "v21_center": [
+            865.35,
+            97.44
+          ],
+          "v21_z0": -0.81,
+          "mol_xz": [
+            845.67,
+            -97.49
+          ],
+          "size": [
+            57.99,
+            21.45,
+            18.22
+          ],
+          "faces": 1670,
+          "nodeName": "v21_east_buildings_100",
+          "v21Name": "45#  ·  OSM 1135360051",
+          "kind": "building",
+          "molId": "east_osm_1135360051_285"
+        },
+        {
+          "v21_center": [
+            939.34,
+            358.65
+          ],
+          "v21_z0": -2.09,
+          "mol_xz": [
+            919.59,
+            -358.71
+          ],
+          "size": [
+            40.93,
+            21.22,
+            14.91
+          ],
+          "faces": 1313,
+          "nodeName": "v21_east_buildings_101",
+          "v21Name": "27#  ·  OSM 1135360055",
+          "kind": "building",
+          "molId": "east_osm_1135360055_287"
+        },
+        {
+          "v21_center": [
+            976.4,
+            366.51
+          ],
+          "v21_z0": -2.19,
+          "mol_xz": [
+            956.62,
+            -366.57
+          ],
+          "size": [
+            27.53,
+            19.92,
+            25.97
+          ],
+          "faces": 917,
+          "nodeName": "v21_east_buildings_102",
+          "v21Name": "25#  ·  OSM 1135360056",
+          "kind": "building",
+          "molId": "east_osm_1135360056_288"
+        },
+        {
+          "v21_center": [
+            940.03,
+            329.88
+          ],
+          "v21_z0": -2.01,
+          "mol_xz": [
+            920.28,
+            -329.95
+          ],
+          "size": [
+            37.77,
+            21.21,
+            19.25
+          ],
+          "faces": 1162,
+          "nodeName": "v21_east_buildings_103",
+          "v21Name": "28#  ·  OSM 1135360057",
+          "kind": "building",
+          "molId": "east_osm_1135360057_289"
+        },
+        {
+          "v21_center": [
+            977.13,
+            335.36
+          ],
+          "v21_z0": -2.09,
+          "mol_xz": [
+            957.34,
+            -335.43
+          ],
+          "size": [
+            30.61,
+            21.19,
+            25.66
+          ],
+          "faces": 970,
+          "nodeName": "v21_east_buildings_104",
+          "v21Name": "26#  ·  OSM 1135360058",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            941.9,
+            304.68
+          ],
+          "v21_z0": -1.96,
+          "mol_xz": [
+            922.14,
+            -304.75
+          ],
+          "size": [
+            35.4,
+            21.2,
+            17.8
+          ],
+          "faces": 1127,
+          "nodeName": "v21_east_buildings_105",
+          "v21Name": "29#  ·  OSM 1135360059",
+          "kind": "building",
+          "molId": "east_osm_1135360059_290"
+        },
+        {
+          "v21_center": [
+            979.77,
+            309.51
+          ],
+          "v21_z0": -2.03,
+          "mol_xz": [
+            959.99,
+            -309.57
+          ],
+          "size": [
+            33.07,
+            19.88,
+            26.9
+          ],
+          "faces": 1083,
+          "nodeName": "v21_east_buildings_106",
+          "v21Name": "33#  ·  OSM 1135360060",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            948.34,
+            275.76
+          ],
+          "v21_z0": -1.96,
+          "mol_xz": [
+            928.58,
+            -275.82
+          ],
+          "size": [
+            53.39,
+            21.22,
+            18.68
+          ],
+          "faces": 1667,
+          "nodeName": "v21_east_buildings_107",
+          "v21Name": "30#  ·  OSM 1135360061",
+          "kind": "building",
+          "molId": "east_osm_1135360061_291"
+        },
+        {
+          "v21_center": [
+            985.99,
+            282.79
+          ],
+          "v21_z0": -1.99,
+          "mol_xz": [
+            966.19,
+            -282.85
+          ],
+          "size": [
+            17.99,
+            21.14,
+            17.45
+          ],
+          "faces": 494,
+          "nodeName": "v21_east_buildings_108",
+          "v21Name": "34#  ·  OSM 1135360062",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            867.09,
+            -3.99
+          ],
+          "v21_z0": 0.19,
+          "mol_xz": [
+            847.4,
+            3.95
+          ],
+          "size": [
+            53.38,
+            21.68,
+            22.3
+          ],
+          "faces": 1666,
+          "nodeName": "v21_east_buildings_109",
+          "v21Name": "67#  ·  OSM 1135360065",
+          "kind": "building",
+          "molId": "east_osm_1135360065_292"
+        },
+        {
+          "v21_center": [
+            853.08,
+            -34.97
+          ],
+          "v21_z0": 0.86,
+          "mol_xz": [
+            833.41,
+            34.94
+          ],
+          "size": [
+            18.02,
+            21.28,
+            18.97
+          ],
+          "faces": 528,
+          "nodeName": "v21_east_buildings_110",
+          "v21Name": "68#  ·  OSM 1135360066",
+          "kind": "building",
+          "molId": "east_osm_1135360066_293"
+        },
+        {
+          "v21_center": [
+            862.96,
+            -59.91
+          ],
+          "v21_z0": 0.73,
+          "mol_xz": [
+            843.28,
+            59.88
+          ],
+          "size": [
+            39.15,
+            21.53,
+            20.45
+          ],
+          "faces": 1340,
+          "nodeName": "v21_east_buildings_111",
+          "v21Name": "69#  ·  OSM 1135360067",
+          "kind": "building",
+          "molId": "east_osm_1135360067_294"
+        },
+        {
+          "v21_center": [
+            914.19,
+            145.66
+          ],
+          "v21_z0": -1.56,
+          "mol_xz": [
+            894.46,
+            -145.71
+          ],
+          "size": [
+            22.33,
+            21.26,
+            17.76
+          ],
+          "faces": 757,
+          "nodeName": "v21_east_buildings_112",
+          "v21Name": "48#  ·  OSM 1135360069",
+          "kind": "building",
+          "molId": "east_osm_1135360069_296"
+        },
+        {
+          "v21_center": [
+            927.41,
+            118.24
+          ],
+          "v21_z0": -1.41,
+          "mol_xz": [
+            907.67,
+            -118.29
+          ],
+          "size": [
+            43.21,
+            21.44,
+            15.91
+          ],
+          "faces": 1324,
+          "nodeName": "v21_east_buildings_113",
+          "v21Name": "49#  ·  OSM 1135360070",
+          "kind": "building",
+          "molId": "east_osm_1135360070_297"
+        },
+        {
+          "v21_center": [
+            979.06,
+            121.52
+          ],
+          "v21_z0": -1.73,
+          "mol_xz": [
+            959.27,
+            -121.57
+          ],
+          "size": [
+            41.84,
+            21.32,
+            17.59
+          ],
+          "faces": 1324,
+          "nodeName": "v21_east_buildings_114",
+          "v21Name": "50#  ·  OSM 1135360071",
+          "kind": "building",
+          "molId": "east_osm_1135360071_298"
+        },
+        {
+          "v21_center": [
+            940.6,
+            96.29
+          ],
+          "v21_z0": -1.42,
+          "mol_xz": [
+            920.84,
+            -96.33
+          ],
+          "size": [
+            64.11,
+            21.58,
+            18.97
+          ],
+          "faces": 1902,
+          "nodeName": "v21_east_buildings_115",
+          "v21Name": "53#  ·  OSM 1135360072",
+          "kind": "building",
+          "molId": "east_osm_1135360072_299"
+        },
+        {
+          "v21_center": [
+            987.04,
+            95.23
+          ],
+          "v21_z0": -1.55,
+          "mol_xz": [
+            967.24,
+            -95.27
+          ],
+          "size": [
+            24.63,
+            21.25,
+            16.48
+          ],
+          "faces": 846,
+          "nodeName": "v21_east_buildings_116",
+          "v21Name": "51#  ·  OSM 1135360073",
+          "kind": "building",
+          "molId": "east_osm_1135360073_300"
+        },
+        {
+          "v21_center": [
+            870.89,
+            -88.73
+          ],
+          "v21_z0": 0.71,
+          "mol_xz": [
+            851.2,
+            88.7
+          ],
+          "size": [
+            51.93,
+            21.66,
+            19.37
+          ],
+          "faces": 1554,
+          "nodeName": "v21_east_buildings_117",
+          "v21Name": "71#  ·  OSM 1135360074",
+          "kind": "building",
+          "molId": "east_osm_1135360074_301"
+        },
+        {
+          "v21_center": [
+            871.65,
+            -117.7
+          ],
+          "v21_z0": 0.76,
+          "mol_xz": [
+            851.96,
+            117.67
+          ],
+          "size": [
+            51.59,
+            21.64,
+            15.37
+          ],
+          "faces": 1542,
+          "nodeName": "v21_east_buildings_118",
+          "v21Name": "72#  ·  OSM 1135360075",
+          "kind": "building",
+          "molId": "east_osm_1135360075_302"
+        },
+        {
+          "v21_center": [
+            870.1,
+            -146.45
+          ],
+          "v21_z0": 0.81,
+          "mol_xz": [
+            850.41,
+            146.43
+          ],
+          "size": [
+            52.62,
+            21.59,
+            16.03
+          ],
+          "faces": 1631,
+          "nodeName": "v21_east_buildings_119",
+          "v21Name": "73#  ·  OSM 1135360076",
+          "kind": "building",
+          "molId": "east_osm_1135360076_303"
+        },
+        {
+          "v21_center": [
+            869.0,
+            -176.58
+          ],
+          "v21_z0": 0.86,
+          "mol_xz": [
+            849.31,
+            176.57
+          ],
+          "size": [
+            50.42,
+            21.51,
+            17.14
+          ],
+          "faces": 1542,
+          "nodeName": "v21_east_buildings_120",
+          "v21Name": "74#  ·  OSM 1135360077",
+          "kind": "building",
+          "molId": "east_osm_1135360077_304"
+        },
+        {
+          "v21_center": [
+            868.78,
+            -207.34
+          ],
+          "v21_z0": 0.84,
+          "mol_xz": [
+            849.09,
+            207.33
+          ],
+          "size": [
+            55.33,
+            21.48,
+            20.66
+          ],
+          "faces": 1666,
+          "nodeName": "v21_east_buildings_121",
+          "v21Name": "75#  ·  OSM 1135360078",
+          "kind": "building",
+          "molId": "east_osm_1135360078_305"
+        },
+        {
+          "v21_center": [
+            911.9,
+            -141.35
+          ],
+          "v21_z0": 0.56,
+          "mol_xz": [
+            892.17,
+            141.33
+          ],
+          "size": [
+            14.64,
+            21.25,
+            16.96
+          ],
+          "faces": 469,
+          "nodeName": "v21_east_buildings_122",
+          "v21Name": "77#  ·  OSM 1135360079",
+          "kind": "building",
+          "molId": "east_osm_1135360079_306"
+        },
+        {
+          "v21_center": [
+            913.29,
+            -118.75
+          ],
+          "v21_z0": 0.47,
+          "mol_xz": [
+            893.56,
+            118.73
+          ],
+          "size": [
+            16.54,
+            21.27,
+            17.89
+          ],
+          "faces": 505,
+          "nodeName": "v21_east_buildings_123",
+          "v21Name": "76#  ·  OSM 1135360080",
+          "kind": "building",
+          "molId": "east_osm_1135360080_307"
+        },
+        {
+          "v21_center": [
+            957.4,
+            -152.38
+          ],
+          "v21_z0": 0.04,
+          "mol_xz": [
+            937.63,
+            152.36
+          ],
+          "size": [
+            60.72,
+            21.44,
+            20.73
+          ],
+          "faces": 1848,
+          "nodeName": "v21_east_buildings_124",
+          "v21Name": "80#  ·  OSM 1135360081",
+          "kind": "building",
+          "molId": "east_osm_1135360081_308"
+        },
+        {
+          "v21_center": [
+            956.24,
+            -118.88
+          ],
+          "v21_z0": -0.14,
+          "mol_xz": [
+            936.47,
+            118.85
+          ],
+          "size": [
+            61.65,
+            21.51,
+            20.69
+          ],
+          "faces": 1848,
+          "nodeName": "v21_east_buildings_125",
+          "v21Name": "79#  ·  OSM 1135360082",
+          "kind": "building",
+          "molId": "east_osm_1135360082_309"
+        },
+        {
+          "v21_center": [
+            957.51,
+            -86.06
+          ],
+          "v21_z0": -0.25,
+          "mol_xz": [
+            937.75,
+            86.03
+          ],
+          "size": [
+            58.58,
+            21.51,
+            25.67
+          ],
+          "faces": 1942,
+          "nodeName": "v21_east_buildings_126",
+          "v21Name": "78#  ·  OSM 1135360083",
+          "kind": "building",
+          "molId": "east_osm_1135360083_310"
+        },
+        {
+          "v21_center": [
+            915.78,
+            -85.01
+          ],
+          "v21_z0": 0.35,
+          "mol_xz": [
+            896.05,
+            84.99
+          ],
+          "size": [
+            19.83,
+            21.26,
+            18.47
+          ],
+          "faces": 691,
+          "nodeName": "v21_east_buildings_127",
+          "v21Name": "62#  ·  OSM 1135360084",
+          "kind": "building",
+          "molId": "east_osm_1135360084_311"
+        },
+        {
+          "v21_center": [
+            925.2,
+            6.38
+          ],
+          "v21_z0": -0.46,
+          "mol_xz": [
+            905.46,
+            -6.41
+          ],
+          "size": [
+            39.59,
+            21.45,
+            20.0
+          ],
+          "faces": 1341,
+          "nodeName": "v21_east_buildings_128",
+          "v21Name": "59#  ·  OSM 1135360085",
+          "kind": "building",
+          "molId": "east_osm_1135360085_312"
+        },
+        {
+          "v21_center": [
+            930.66,
+            -21.71
+          ],
+          "v21_z0": -0.34,
+          "mol_xz": [
+            910.92,
+            21.68
+          ],
+          "size": [
+            48.98,
+            21.52,
+            19.69
+          ],
+          "faces": 1515,
+          "nodeName": "v21_east_buildings_129",
+          "v21Name": "60#  ·  OSM 1135360086",
+          "kind": "building",
+          "molId": "east_osm_1135360086_313"
+        },
+        {
+          "v21_center": [
+            924.84,
+            -52.24
+          ],
+          "v21_z0": -0.02,
+          "mol_xz": [
+            905.1,
+            52.21
+          ],
+          "size": [
+            36.73,
+            21.41,
+            17.48
+          ],
+          "faces": 1126,
+          "nodeName": "v21_east_buildings_130",
+          "v21Name": "61#  ·  OSM 1135360087",
+          "kind": "building",
+          "molId": "east_osm_1135360087_314"
+        },
+        {
+          "v21_center": [
+            988.0,
+            -39.86
+          ],
+          "v21_z0": -0.58,
+          "mol_xz": [
+            968.21,
+            39.83
+          ],
+          "size": [
+            39.56,
+            21.27,
+            18.03
+          ],
+          "faces": 1330,
+          "nodeName": "v21_east_buildings_131",
+          "v21Name": "65#  ·  OSM 1135360088",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            984.68,
+            -13.19
+          ],
+          "v21_z0": -0.76,
+          "mol_xz": [
+            964.88,
+            13.16
+          ],
+          "size": [
+            41.05,
+            21.28,
+            17.75
+          ],
+          "faces": 1326,
+          "nodeName": "v21_east_buildings_132",
+          "v21Name": "64#  ·  OSM 1135360089",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            986.69,
+            70.8
+          ],
+          "v21_z0": -1.35,
+          "mol_xz": [
+            966.89,
+            -70.84
+          ],
+          "size": [
+            23.3,
+            21.26,
+            16.12
+          ],
+          "faces": 700,
+          "nodeName": "v21_east_buildings_133",
+          "v21Name": "52#  ·  OSM 1135360090",
+          "kind": "building",
+          "molId": "east_osm_1135360090_315"
+        },
+        {
+          "v21_center": [
+            979.21,
+            47.36
+          ],
+          "v21_z0": -1.18,
+          "mol_xz": [
+            959.42,
+            -47.4
+          ],
+          "size": [
+            40.27,
+            21.3,
+            20.35
+          ],
+          "faces": 1395,
+          "nodeName": "v21_east_buildings_134",
+          "v21Name": "57#  ·  OSM 1135360091",
+          "kind": "building",
+          "molId": "east_osm_1135360091_316"
+        },
+        {
+          "v21_center": [
+            972.9,
+            17.68
+          ],
+          "v21_z0": -0.9,
+          "mol_xz": [
+            953.12,
+            -17.71
+          ],
+          "size": [
+            21.16,
+            21.33,
+            18.54
+          ],
+          "faces": 704,
+          "nodeName": "v21_east_buildings_135",
+          "v21Name": "58#  ·  OSM 1135360092",
+          "kind": "building",
+          "molId": "east_osm_1135360092_317"
+        },
+        {
+          "v21_center": [
+            994.96,
+            12.2
+          ],
+          "v21_z0": -0.94,
+          "mol_xz": [
+            975.16,
+            -12.24
+          ],
+          "size": [
+            19.57,
+            21.23,
+            17.3
+          ],
+          "faces": 680,
+          "nodeName": "v21_east_buildings_136",
+          "v21Name": "63#  ·  OSM 1135360093",
+          "kind": "building",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            607.25,
+            393.74
+          ],
+          "v21_z0": -1.72,
+          "mol_xz": [
+            587.79,
+            -393.81
+          ],
+          "size": [
+            14.69,
+            13.44,
+            19.86
+          ],
+          "faces": 266,
+          "nodeName": "v21_east_buildings_137",
+          "v21Name": "public  ·  CMAB 51512",
+          "kind": "building",
+          "molId": "east_osm_1135310350_257"
+        },
+        {
+          "v21_center": [
+            818.78,
+            402.67
+          ],
+          "v21_z0": -1.69,
+          "mol_xz": [
+            799.14,
+            -402.74
+          ],
+          "size": [
+            41.11,
+            20.06,
+            11.53
+          ],
+          "faces": 660,
+          "nodeName": "v21_east_buildings_138",
+          "v21Name": "public  ·  CMAB 52508",
+          "kind": "building",
+          "molId": "east_ov_58"
+        },
+        {
+          "v21_center": [
+            882.3,
+            408.77
+          ],
+          "v21_z0": -2.05,
+          "mol_xz": [
+            862.6,
+            -408.84
+          ],
+          "size": [
+            29.11,
+            19.56,
+            10.14
+          ],
+          "faces": 414,
+          "nodeName": "v21_east_buildings_139",
+          "v21Name": "public  ·  CMAB 53535",
+          "kind": "building",
+          "molId": "east_ov_127"
+        },
+        {
+          "v21_center": [
+            992.78,
+            200.23
+          ],
+          "v21_z0": -1.94,
+          "mol_xz": [
+            972.98,
+            -200.29
+          ],
+          "size": [
+            13.67,
+            13.06,
+            44.49
+          ],
+          "faces": 767,
+          "nodeName": "v21_east_buildings_140",
+          "v21Name": "residential  ·  CMAB 54493",
+          "kind": "building",
+          "molId": null
+        }
+      ]
+    },
+    "v21_gate_signs": {
+      "id": "v21_gate_signs",
+      "url": "/models/v21/v21_gate_signs.glb",
+      "glb_kb": 399.2,
+      "faces": 30007,
+      "nodes": [
+        {
+          "v21_center": [
+            -550.15,
+            453.77
+          ],
+          "v21_z0": 4.65,
+          "mol_xz": [
+            -568.55,
+            -453.84
+          ],
+          "size": [
+            8.46,
+            1.7,
+            0.05
+          ],
+          "faces": 3157,
+          "nodeName": "gate_sign_west_north",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            -1017.77,
+            -5.15
+          ],
+          "v21_z0": 7.28,
+          "mol_xz": [
+            -1035.74,
+            5.12
+          ],
+          "size": [
+            0.05,
+            1.7,
+            8.46
+          ],
+          "faces": 3234,
+          "nodeName": "gate_sign_west_west",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            -622.85,
+            -221.76
+          ],
+          "v21_z0": 7.83,
+          "mol_xz": [
+            -641.19,
+            221.75
+          ],
+          "size": [
+            8.46,
+            1.7,
+            0.05
+          ],
+          "faces": 2444,
+          "nodeName": "gate_sign_west_sw",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            126.35,
+            492.77
+          ],
+          "v21_z0": 0.26,
+          "mol_xz": [
+            107.33,
+            -492.84
+          ],
+          "size": [
+            8.46,
+            1.71,
+            0.05
+          ],
+          "faces": 2960,
+          "nodeName": "gate_sign_mid_north",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            613.98,
+            410.86
+          ],
+          "v21_z0": 3.76,
+          "mol_xz": [
+            594.52,
+            -410.93
+          ],
+          "size": [
+            8.6,
+            1.11,
+            0.21
+          ],
+          "faces": 1268,
+          "nodeName": "gate_sign_east_old_north",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            710.85,
+            492.77
+          ],
+          "v21_z0": 0.09,
+          "mol_xz": [
+            691.3,
+            -492.84
+          ],
+          "size": [
+            8.46,
+            1.69,
+            0.05
+          ],
+          "faces": 3103,
+          "nodeName": "gate_sign_east_north",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            1003.77,
+            92.15
+          ],
+          "v21_z0": -0.75,
+          "mol_xz": [
+            983.95,
+            -92.19
+          ],
+          "size": [
+            0.05,
+            1.69,
+            8.46
+          ],
+          "faces": 3132,
+          "nodeName": "gate_sign_east_east",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            425.11,
+            -434.98
+          ],
+          "v21_z0": 4.83,
+          "mol_xz": [
+            405.82,
+            434.98
+          ],
+          "size": [
+            8.4,
+            1.7,
+            1.01
+          ],
+          "faces": 3554,
+          "nodeName": "gate_sign_east_sn",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            789.12,
+            -471.77
+          ],
+          "v21_z0": 2.53,
+          "mol_xz": [
+            769.51,
+            471.78
+          ],
+          "size": [
+            8.42,
+            1.3,
+            0.84
+          ],
+          "faces": 3707,
+          "nodeName": "gate_sign_east_se",
+          "kind": "sign",
+          "molId": null
+        },
+        {
+          "v21_center": [
+            272.33,
+            -285.13
+          ],
+          "v21_z0": 6.25,
+          "mol_xz": [
+            253.18,
+            285.12
+          ],
+          "size": [
+            0.76,
+            1.69,
+            8.43
+          ],
+          "faces": 3448,
+          "nodeName": "gate_sign_east_sw",
+          "kind": "sign",
+          "molId": null
+        }
+      ]
+    }
+  },
+  "replaced_mol_ids": [
+    "dorm_mid",
+    "east_admin218",
+    "east_canteen",
+    "east_great_hall",
+    "east_history_museum",
+    "east_library",
+    "east_management_science",
+    "east_material_science_a",
+    "east_material_science_b",
+    "east_material_science_c",
+    "east_old_library",
+    "east_osm_1135310336_249",
+    "east_osm_1135310337_250",
+    "east_osm_1135310338_251",
+    "east_osm_1135310341_252",
+    "east_osm_1135310342_253",
+    "east_osm_1135310347_254",
+    "east_osm_1135310348_255",
+    "east_osm_1135310349_256",
+    "east_osm_1135310350_257",
+    "east_osm_1135310352_258",
+    "east_osm_1135310354_259",
+    "east_osm_1135310355_260",
+    "east_osm_1135310357_261",
+    "east_osm_1135310358_262",
+    "east_osm_1135310359_263",
+    "east_osm_1135310360_264",
+    "east_osm_1135310364_265",
+    "east_osm_1135310365_266",
+    "east_osm_1135310366_267",
+    "east_osm_1135360036_273",
+    "east_osm_1135360037_274",
+    "east_osm_1135360038_275",
+    "east_osm_1135360039_276",
+    "east_osm_1135360044_278",
+    "east_osm_1135360045_279",
+    "east_osm_1135360046_280",
+    "east_osm_1135360047_281",
+    "east_osm_1135360048_282",
+    "east_osm_1135360049_283",
+    "east_osm_1135360050_284",
+    "east_osm_1135360051_285",
+    "east_osm_1135360053_286",
+    "east_osm_1135360055_287",
+    "east_osm_1135360056_288",
+    "east_osm_1135360057_289",
+    "east_osm_1135360059_290",
+    "east_osm_1135360061_291",
+    "east_osm_1135360065_292",
+    "east_osm_1135360066_293",
+    "east_osm_1135360067_294",
+    "east_osm_1135360068_295",
+    "east_osm_1135360069_296",
+    "east_osm_1135360070_297",
+    "east_osm_1135360071_298",
+    "east_osm_1135360072_299",
+    "east_osm_1135360073_300",
+    "east_osm_1135360074_301",
+    "east_osm_1135360075_302",
+    "east_osm_1135360076_303",
+    "east_osm_1135360077_304",
+    "east_osm_1135360078_305",
+    "east_osm_1135360079_306",
+    "east_osm_1135360080_307",
+    "east_osm_1135360081_308",
+    "east_osm_1135360082_309",
+    "east_osm_1135360083_310",
+    "east_osm_1135360084_311",
+    "east_osm_1135360085_312",
+    "east_osm_1135360086_313",
+    "east_osm_1135360087_314",
+    "east_osm_1135360090_315",
+    "east_osm_1135360091_316",
+    "east_osm_1135360092_317",
+    "east_osm_1135725449_318",
+    "east_osm_1135842417_319",
+    "east_osm_265032063_58",
+    "east_osm_267624862_64",
+    "east_osm_267624863_65",
+    "east_osm_267624864_66",
+    "east_osm_267624865_67",
+    "east_osm_267624866_68",
+    "east_osm_267646978_69",
+    "east_osm_267646979_70",
+    "east_osm_268836823_73",
+    "east_osm_268836824_74",
+    "east_osm_270048432_75",
+    "east_osm_270048433_76",
+    "east_osm_270048434_77",
+    "east_osm_270334645_78",
+    "east_osm_270334647_79",
+    "east_osm_270334648_80",
+    "east_osm_270334649_81",
+    "east_osm_270537514_86",
+    "east_osm_270537516_87",
+    "east_osm_271365637_94",
+    "east_osm_271958258_95",
+    "east_osm_271958260_96",
+    "east_osm_271958261_97",
+    "east_osm_271958262_98",
+    "east_osm_271958263_99",
+    "east_osm_271958264_100",
+    "east_osm_271958265_101",
+    "east_osm_271958268_102",
+    "east_osm_271959067_103",
+    "east_osm_271959068_104",
+    "east_osm_284161542_106",
+    "east_osm_285860077_107",
+    "east_osm_285860078_108",
+    "east_osm_285860079_109",
+    "east_osm_290097996_112",
+    "east_osm_290097997_113",
+    "east_osm_290097998_114",
+    "east_osm_290097999_115",
+    "east_osm_290098001_116",
+    "east_osm_298741849_151",
+    "east_osm_298741850_152",
+    "east_osm_298742273_153",
+    "east_osm_298766164_154",
+    "east_osm_298766431_155",
+    "east_osm_298766878_156",
+    "east_osm_298813543_157",
+    "east_osm_306371639_158",
+    "east_osm_306371640_159",
+    "east_osm_306371641_160",
+    "east_osm_306371643_161",
+    "east_osm_306371644_162",
+    "east_osm_334120281_165",
+    "east_osm_334120282_166",
+    "east_osm_334120554_167",
+    "east_osm_334120555_168",
+    "east_osm_334120557_170",
+    "east_osm_686072850_245",
+    "east_ov_127",
+    "east_ov_58",
+    "east_teach_admin",
+    "east_water_report_hall",
+    "mid_dorm2",
+    "mid_dorm3",
+    "mid_dorm4",
+    "mid_dorm5",
+    "mid_osm_1135310372_268",
+    "mid_osm_1135842423_320",
+    "mid_osm_292295194_132",
+    "mid_osm_292295195_133",
+    "mid_osm_292295196_134",
+    "mid_osm_292295198_135",
+    "mid_osm_292295199_136",
+    "mid_osm_292295201_138",
+    "mid_osm_298734693_143",
+    "mid_osm_298734695_144",
+    "mid_ov_140",
+    "mid_ov_52",
+    "mid_ov_94",
+    "mid_student_activity",
+    "mid_training_hall",
+    "mid_undergrad_school",
+    "skl_microscale",
+    "skl_synchrotron",
+    "swim",
+    "west_canteen",
+    "west_dian1",
+    "west_dian2",
+    "west_dian3",
+    "west_dian4",
+    "west_li1",
+    "west_li2",
+    "west_li3",
+    "west_li4",
+    "west_library",
+    "west_life_science",
+    "west_osm_1135310331_246",
+    "west_osm_1135310376_269",
+    "west_osm_1135310378_270",
+    "west_osm_1135310388_271",
+    "west_osm_1135360007_272",
+    "west_osm_1135360042_277",
+    "west_osm_259860346_0",
+    "west_osm_259860347_1",
+    "west_osm_259860348_2",
+    "west_osm_259860349_3",
+    "west_osm_259861094_4",
+    "west_osm_259861095_5",
+    "west_osm_259861096_6",
+    "west_osm_259861097_7",
+    "west_osm_259861098_8",
+    "west_osm_259862456_9",
+    "west_osm_259862457_10",
+    "west_osm_259864721_11",
+    "west_osm_259865848_12",
+    "west_osm_259865849_13",
+    "west_osm_259865851_14",
+    "west_osm_259865852_15",
+    "west_osm_259865853_16",
+    "west_osm_259865854_17",
+    "west_osm_259869059_18",
+    "west_osm_259869062_19",
+    "west_osm_259869889_20",
+    "west_osm_259869891_21",
+    "west_osm_259874329_22",
+    "west_osm_259874330_23",
+    "west_osm_259874331_24",
+    "west_osm_259874332_25",
+    "west_osm_259874333_26",
+    "west_osm_259874334_27",
+    "west_osm_259874335_28",
+    "west_osm_259874336_29",
+    "west_osm_259958053_30",
+    "west_osm_260047244_31",
+    "west_osm_260047245_32",
+    "west_osm_260057124_33",
+    "west_osm_260057125_34",
+    "west_osm_260057126_35",
+    "west_osm_260057127_36",
+    "west_osm_260057128_37",
+    "west_osm_260057129_38",
+    "west_osm_260057130_39",
+    "west_osm_260057131_40",
+    "west_osm_260057339_41",
+    "west_osm_260057340_42",
+    "west_osm_260057341_43",
+    "west_osm_260057928_44",
+    "west_osm_260057929_45",
+    "west_osm_260057931_46",
+    "west_osm_260057934_47",
+    "west_osm_260057935_48",
+    "west_osm_260057936_49",
+    "west_osm_260057938_50",
+    "west_osm_260059096_51",
+    "west_osm_260059097_52",
+    "west_osm_260067613_53",
+    "west_osm_260067614_54",
+    "west_osm_260471894_55",
+    "west_osm_260481657_56",
+    "west_osm_260481658_57",
+    "west_osm_268206454_71",
+    "west_osm_292685769_139",
+    "west_osm_292685770_140",
+    "west_osm_292685771_141",
+    "west_osm_413594149_171",
+    "west_osm_413594150_172",
+    "west_osm_413594151_173",
+    "west_ov_287",
+    "west_ov_408",
+    "west_student_canteen",
+    "west_student_center",
+    "west_tech_building"
+  ],
+  "enterable_shells": {
+    "v21_shell_teach1": [
+      "teach1"
+    ],
+    "v21_shell_teach2": [
+      "teach2"
+    ],
+    "v21_shell_teach3": [
+      "teach3a",
+      "teach3b",
+      "teach3c"
+    ],
+    "v21_shell_teach5": [
+      "teach5"
+    ],
+    "v21_shell_mid_dorm6": [
+      "mid_dorm6"
+    ],
+    "v21_shell_mid_art": [
+      "art"
+    ],
+    "v21_shell_mid_gym": [
+      "gym"
+    ],
+    "v21_shell_east_cafe1958": [
+      "east_ustc1958_cafe"
+    ]
+  }
+}

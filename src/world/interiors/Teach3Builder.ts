@@ -1048,7 +1048,7 @@ export function buildTeach3(
     group: builder.group,
     southEntrance: {
       id: 'teach3_south',
-      label: '西区三教 3A/3B 穿堂连廊广场（实景视角）',
+      label: '西区第三教学楼',
       campus: 'west',
       x: southSpawnX,
       y: Math.max((terrain ? terrain.heightAt(southSpawnX, southSpawnZ) : baseAB) + 0.28, baseAB + 0.08),
@@ -1058,7 +1058,7 @@ export function buildTeach3(
     },
     insideRoom3A101: {
       id: 'teach3_3a101',
-      label: '第三教学楼 3A101 教室内',
+      label: '三教 3A101',
       campus: 'west',
       x: room3A101Pos.x,
       y: room3A101Pos.y,
@@ -1067,7 +1067,7 @@ export function buildTeach3(
     },
     bridge2F: {
       id: 'teach3_2f_bridge',
-      label: '三教 2F 3A↔3B 架空连廊（唯一室内连通层）',
+      label: '三教 2F 连廊',
       campus: 'west',
       x: bridgeMid[0],
       y: baseAB + floorH_AB + 0.2,
@@ -1077,7 +1077,7 @@ export function buildTeach3(
     },
     wing3B1F: {
       id: 'teach3_3b_1f',
-      label: '三教 3B 一层入口（与 3A 一层断开）',
+      label: '三教 3B 入口',
       campus: 'west',
       x: b1fDoor[0] - split1F.alongDir[0] * 3.5,
       y: baseAB + 0.12,
@@ -1087,7 +1087,7 @@ export function buildTeach3(
     },
     cWingEntrance: {
       id: 'teach3_c',
-      label: '第三教学楼 3C（含室外楼梯）',
+      label: '第三教学楼 3C',
       campus: 'west',
       x: cEntrancePos.x,
       y: cEntrancePos.y,

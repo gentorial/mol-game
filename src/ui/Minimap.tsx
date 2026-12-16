@@ -199,7 +199,7 @@ export function Minimap({
     >
       <div className="radar-north">N</div>
       <canvas ref={canvasRef} width={152} height={152} />
-      <div className="radar-campus-pill">{campus} · [M]</div>
+      <div className="radar-campus-pill">{campus}</div>
     </button>
   );
 }

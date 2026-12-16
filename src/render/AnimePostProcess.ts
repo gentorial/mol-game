@@ -19,9 +19,10 @@ export class AnimePostProcess {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
-  private gBufferScale = 0.75;
+  private gBufferScale = 0.65;
   private lastWidth: number;
   private lastHeight: number;
+  private readonly gBufferExclude: THREE.Object3D[] = [];
   lastSceneDrawCalls = 0;
   lastSceneTriangles = 0;
   enabled = true;
@@ -51,7 +52,16 @@ export class AnimePostProcess {
     this.gBufferTarget.depthTexture = new THREE.DepthTexture(rtW, rtH);
     this.gBufferTarget.depthTexture.type = THREE.UnsignedIntType;
 
-    this.composer = new EffectComposer(renderer);
+    // Hardware 4x MSAA UnsignedByteType target in WebGL2 -> 2x faster VRAM/resolve than HalfFloat while eliminating edge shimmer!
+    const msaaTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.floor(width * dpr)),
+      Math.max(1, Math.floor(height * dpr)),
+      {
+        type: THREE.UnsignedByteType,
+        samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+      },
+    );
+    this.composer = new EffectComposer(renderer, msaaTarget);
     this.composer.setSize(width, height);
     this.composer.setPixelRatio(dpr);
 
@@ -96,12 +106,10 @@ export class AnimePostProcess {
           vec4 baseCol = texture2D(tDiffuse, vUv);
           vec2 texel = 1.0 / uResolution;
 
-          // Subtle Shinkai luminous highlight bloom across bright clouds, sun & glistening water!
-          vec3 b1 = texture2D(tDiffuse, vUv + vec2(texel.x * 2.5, 0.0)).rgb;
-          vec3 b2 = texture2D(tDiffuse, vUv + vec2(-texel.x * 2.5, 0.0)).rgb;
-          vec3 b3 = texture2D(tDiffuse, vUv + vec2(0.0, texel.y * 2.5)).rgb;
-          vec3 b4 = texture2D(tDiffuse, vUv + vec2(0.0, -texel.y * 2.5)).rgb;
-          vec3 bloomAvg = (b1 + b2 + b3 + b4) * 0.25;
+          // Fast 2-tap Shinkai luminous highlight bloom across bright clouds, sun & glistening water!
+          vec3 b1 = texture2D(tDiffuse, vUv + vec2(texel.x * 2.5, texel.y * 2.5)).rgb;
+          vec3 b2 = texture2D(tDiffuse, vUv - vec2(texel.x * 2.5, texel.y * 2.5)).rgb;
+          vec3 bloomAvg = (b1 + b2) * 0.5;
           float bloomLuma = dot(bloomAvg, vec3(0.299, 0.587, 0.114));
           vec3 softGlow = max(bloomAvg - vec3(0.76), vec3(0.0)) * smoothstep(0.72, 1.08, bloomLuma) * 0.34;
 
@@ -119,36 +127,29 @@ export class AnimePostProcess {
 
           // Refined crisp anime silhouette depth contour (gentle on distant horizons -> clean & polished!)
           float depthDiff = abs(dL - dR) + abs(dT - dB);
-          float depthEdge = smoothstep(0.055 * dC, 0.15 * dC, depthDiff);
+          float depthEdge = smoothstep(0.065 * dC, 0.18 * dC, depthDiff);
 
-          // Delicate interior normal crease accent (keeps architectural lines clean without heavy black clutter!)
+          // Delicate near-field interior normal crease accent (fades rapidly by 78m to eliminate sub-pixel facade shimmer!)
           vec3 nL = texture2D(tNormal, vUv + vec2(-texel.x, 0.0)).xyz;
           vec3 nR = texture2D(tNormal, vUv + vec2(texel.x, 0.0)).xyz;
           vec3 nT = texture2D(tNormal, vUv + vec2(0.0, texel.y)).xyz;
           vec3 nB = texture2D(tNormal, vUv + vec2(0.0, -texel.y)).xyz;
           float normDiff = length(nL - nR) + length(nT - nB);
-          float normEdge = smoothstep(0.50, 0.92, normDiff);
+          float normFade = 1.0 - smoothstep(22.0, 78.0, dC);
+          float normEdge = smoothstep(0.68, 1.15, normDiff) * normFade;
 
-          float distFade = 1.0 - smoothstep(85.0, 265.0, dC);
-          float edge = clamp(max(depthEdge * 0.62, normEdge * 0.24) * distFade, 0.0, 0.48);
+          float distFade = 1.0 - smoothstep(75.0, 220.0, dC);
+          float edge = clamp(max(depthEdge * 0.58 * distFade, normEdge * 0.22), 0.0, 0.44);
 
-          // 8-Tap Screen-Space Contact AO (grounds buildings, columns, curbs, furniture & membranes crisply!)
-          float aoRadius = clamp(3.2 * (18.0 / max(dC, 4.0)), 1.5, 5.5);
-          float d1 = readLinearDepth(vUv + texel * vec2(aoRadius, aoRadius));
-          float d2 = readLinearDepth(vUv + texel * vec2(-aoRadius, aoRadius));
-          float d3 = readLinearDepth(vUv + texel * vec2(aoRadius, -aoRadius));
-          float d4 = readLinearDepth(vUv + texel * vec2(-aoRadius, -aoRadius));
+          // Fast 4-Tap Screen-Space Contact AO reusing cross depth samples (zero extra depth texture fetches!)
           float occ = 0.0;
-          float range = max(0.35, dC * 0.08);
-          occ += smoothstep(0.02, range, dC - dL) * step(dC - dL, range * 2.5);
-          occ += smoothstep(0.02, range, dC - dR) * step(dC - dR, range * 2.5);
-          occ += smoothstep(0.02, range, dC - dT) * step(dC - dT, range * 2.5);
-          occ += smoothstep(0.02, range, dC - dB) * step(dC - dB, range * 2.5);
-          occ += smoothstep(0.04, range * 1.4, dC - d1) * step(dC - d1, range * 3.0);
-          occ += smoothstep(0.04, range * 1.4, dC - d2) * step(dC - d2, range * 3.0);
-          occ += smoothstep(0.04, range * 1.4, dC - d3) * step(dC - d3, range * 3.0);
-          occ += smoothstep(0.04, range * 1.4, dC - d4) * step(dC - d4, range * 3.0);
-          float ao = clamp((occ / 8.0) * 0.34, 0.0, 0.24) * (1.0 - smoothstep(45.0, 145.0, dC));
+          float bias = max(0.10, dC * 0.005);
+          float range = max(0.45, dC * 0.08);
+          occ += smoothstep(bias, range, dC - dL) * step(dC - dL, range * 2.5);
+          occ += smoothstep(bias, range, dC - dR) * step(dC - dR, range * 2.5);
+          occ += smoothstep(bias, range, dC - dT) * step(dC - dT, range * 2.5);
+          occ += smoothstep(bias, range, dC - dB) * step(dC - dB, range * 2.5);
+          float ao = clamp((occ * 0.25) * 0.28, 0.0, 0.20) * (1.0 - smoothstep(40.0, 120.0, dC));
 
           // Cool anime shadow-tinted AO (never muddy grey!) + delicate colored ink contour + Shinkai glow!
           vec3 col = mix(baseCol.rgb, baseCol.rgb * vec3(0.76, 0.80, 0.90), ao);
@@ -165,6 +166,10 @@ export class AnimePostProcess {
     });
     this.composer.addPass(this.outlinePass);
     this.composer.addPass(new OutputPass());
+  }
+
+  excludeFromGBuffer(obj: THREE.Object3D): void {
+    if (!this.gBufferExclude.includes(obj)) this.gBufferExclude.push(obj);
   }
 
   setGBufferScale(scale: number): void {
@@ -184,8 +189,9 @@ export class AnimePostProcess {
     this.outlinePass.uniforms.uResolution.value.set(rtW, rtH);
   }
 
-  render(): void {
+  render(updateShadows = false): void {
     if (!this.enabled) {
+      if (updateShadows) this.renderer.shadowMap.needsUpdate = true;
       this.renderer.render(this.scene, this.camera);
       this.lastSceneDrawCalls = this.renderer.info.render.calls;
       this.lastSceneTriangles = this.renderer.info.render.triangles;
@@ -195,7 +201,19 @@ export class AnimePostProcess {
     const prevBg = this.scene.background;
     const prevFog = this.scene.fog;
 
-    // 1. Capture depth + smooth normals in ONE lightweight override pass
+    // Keep depth-linearization uniforms strictly synced with camera near/far across all quality presets!
+    this.outlinePass.uniforms.uCameraNear.value = this.camera.near;
+    this.outlinePass.uniforms.uCameraFar.value = this.camera.far;
+
+    // 1. Capture depth + smooth normals WITHOUT triggering shadow maps or rendering sky/clouds!
+    const prevShadowNeeds = this.renderer.shadowMap.needsUpdate;
+    this.renderer.shadowMap.needsUpdate = false;
+    const prevVis = this.gBufferExclude.map((o) => {
+      const v = o.visible;
+      o.visible = false;
+      return v;
+    });
+
     this.scene.overrideMaterial = this.normalMat;
     this.scene.background = null;
     this.scene.fog = null;
@@ -210,9 +228,13 @@ export class AnimePostProcess {
     this.scene.overrideMaterial = null;
     this.scene.background = prevBg;
     this.scene.fog = prevFog;
+    for (let i = 0; i < this.gBufferExclude.length; i++) {
+      this.gBufferExclude[i].visible = prevVis[i];
+    }
     this.renderer.setRenderTarget(null);
 
-    // 2. Render full anime cel-shaded color + Sobel Depth/Normal Ink Outline + ACESFilmic Output
+    // 2. Refresh shadow map ONLY once right before the color pass (eliminates double shadow pass per frame!)
+    this.renderer.shadowMap.needsUpdate = prevShadowNeeds || updateShadows;
     this.composer.render();
   }
 

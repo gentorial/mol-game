@@ -47,7 +47,7 @@ export function App() {
       setToast(msg);
       window.setTimeout(() => {
         setToast((cur) => (cur === msg ? null : cur));
-      }, 3600);
+      }, 1800);
     };
     engine.onUiShortcut = (action) => {
       setModal((cur) => (cur === action ? 'none' : action));
@@ -80,10 +80,6 @@ export function App() {
     engineRef.current?.setModalOpen(modal !== 'none');
   }, [modal]);
 
-  const activeBook = SUBJECTS.find((s) => s.id === hud?.activeBookId) ?? SUBJECTS[2];
-  const activeBookGpa = hud?.subjectGpas[activeBook.id] ?? 1.5;
-  const activeSecondaryUnlocked =
-    activeBook.id === 'chemistry' || (activeBook.hasSecondary37 && activeBookGpa >= 3.7);
   const playerDept = hud ? DEPTS[hud.playerDeptId] ?? DEPTS.physics : DEPTS.physics;
 
   const handleUpdateSettings = (next: PlayerSettings) => {
@@ -107,14 +103,12 @@ export function App() {
       {!ready && !error && (
         <div className="loading-overlay">
           <div className="loading-card">
-            <div className="loading-badge">USTC 3D CAMPUS RPG</div>
             <div className="loading-title">膜 · 赶课</div>
-            <div className="loading-sub">东西中三校区实景建模 · Blender 高模 · Rapier3D 物理</div>
             <div className="progress-track">
               <div className="progress-fill" style={{ width: `${loadPct}%` }} />
             </div>
             <div className="loading-label">
-              {loadLabel} ({loadPct}%)
+              {loadLabel} {loadPct}%
             </div>
           </div>
         </div>
@@ -167,82 +161,103 @@ export function App() {
             <div className="vitals-cluster">
               <button
                 type="button"
-                className="gpa-pill"
+                className="gpa-pill compact"
                 onClick={() => setModal('transcript')}
-                title="点击或按 [Tab] 查看完整 8 科成绩单"
+                title={`${hud.playerName} · ${gpaRankName(hud.weightedGpa)} · 按 [Tab] 查看成绩单`}
               >
                 <span className="dept-dot" style={{ background: playerDept.color }}>
                   {playerDept.icon}
                 </span>
-                <div className="gpa-pill-text">
-                  <span className="gpa-pill-label">
-                    {hud.playerName} · {gpaRankName(hud.weightedGpa)}
-                  </span>
-                  <strong>GPA {hud.weightedGpa.toFixed(2)}</strong>
-                </div>
+                <strong className="gpa-val">{hud.weightedGpa.toFixed(2)}</strong>
               </button>
 
-              <div className="stamina-pill">
-                <div className="stamina-meta">
-                  <span>精神力</span>
-                  <span>
-                    {hud.stamina}/{hud.maxStamina}
-                  </span>
-                </div>
+              <div
+                className={`stamina-pill compact ${hud.stamina > hud.maxStamina ? 'overcharged' : ''}`}
+                title={`精神力 ${hud.stamina}/${hud.maxStamina}`}
+              >
                 <div className="stamina-track">
                   <div
                     className={`stamina-bar-fill ${hud.stamina < 20 ? 'low' : ''}`}
-                    style={{ width: `${(hud.stamina / hud.maxStamina) * 100}%` }}
+                    style={{ width: `${Math.min(100, (hud.stamina / hud.maxStamina) * 100)}%` }}
                   />
+                  {hud.stamina > hud.maxStamina && (
+                    <div
+                      className="stamina-bar-overcharge"
+                      style={{
+                        width: `${Math.min(100, ((hud.stamina - hud.maxStamina) / hud.maxStamina) * 100)}%`,
+                      }}
+                    />
+                  )}
                 </div>
+                <span className="stamina-num">{hud.stamina}</span>
               </div>
 
-              {/* Compact Active Status Buff Chips */}
+              {/* Ultra-compact Active Status Icon Chips */}
               <div className="buff-row">
-                {hud.buffs.vehicle !== 'none' && (
-                  <span className="buff-chip ride">
-                    {hud.buffs.vehicle === 'ebike' ? '⚡ 小电驴' : '🚲 单车'}
+                {hud.buffs.catOvercharge > 0 && (
+                  <span className="buff-chip cat" title="吸猫精神力超充">
+                    🐱+{hud.buffs.catOvercharge}
                   </span>
                 )}
-                {hud.buffs.emLevitate && <span className="buff-chip em">⚡ 惯性浮空</span>}
-                {hud.buffs.emField && <span className="buff-chip em">◎ 偏转力场</span>}
-                {hud.buffs.firewall && <span className="buff-chip cs">⌘ 免疫盾</span>}
-                {hud.buffs.mathAxisActive && <span className="buff-chip math">∫ 坐标系</span>}
-                {hud.buffs.coffeeBoostSec > 0 && (
-                  <span className="buff-chip coffee">☕ 拿铁 {hud.buffs.coffeeBoostSec}s</span>
+                {hud.buffs.vehicle !== 'none' && (
+                  <span className="buff-chip ride" title={hud.buffs.vehicle === 'ebike' ? '小电驴' : '单车'}>
+                    {hud.buffs.vehicle === 'ebike' ? '⚡' : '🚲'}
+                  </span>
                 )}
-                {hud.buffs.bioSlowSec > 0 && <span className="buff-chip slow">☣ 减速</span>}
+                {hud.buffs.emLevitate && (
+                  <span className="buff-chip em" title="电磁惯性浮空">
+                    ⚡浮空
+                  </span>
+                )}
+                {hud.buffs.emField && (
+                  <span className="buff-chip em" title="洛伦兹偏转场">
+                    ◎力场
+                  </span>
+                )}
+                {hud.buffs.firewall && (
+                  <span className="buff-chip cs" title="逻辑防火墙">
+                    ⌘
+                  </span>
+                )}
+                {hud.buffs.mathAxisActive && (
+                  <span className="buff-chip math" title="数分坐标系">
+                    ∫
+                  </span>
+                )}
+                {hud.buffs.coffeeBoostSec > 0 && (
+                  <span className="buff-chip coffee" title="1958 拿铁提速">
+                    ☕{hud.buffs.coffeeBoostSec}s
+                  </span>
+                )}
+                {hud.buffs.novelReading && (
+                  <span className="buff-chip novel" title="看小说">
+                    📖{hud.buffs.novelEfficiencyPct}%
+                  </span>
+                )}
+                {hud.buffs.bioSlowSec > 0 && (
+                  <span className="buff-chip slow" title="生安减速">
+                    ☣
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Top-Center: Class Rush Quest Tracker & Sun Membrane Clock */}
+          {/* Top-Center: Minimalist Clock / Quest / Boss Bar */}
           <div className="rpg-top-center">
             {hud.quest?.active ? (
-              <div className={`quest-banner ${hud.quest.sunsetWarning ? 'urgent' : ''}`}>
-                <div className="quest-top-row">
-                  <span className="quest-step">
-                    {hud.quest.title} ({hud.quest.levelIndex + 1}/{hud.quest.totalLevels})
-                  </span>
-                  <span className="sun-clock">
-                    ☀ {formatClock(hud.timeMinutes)} · {hud.sunPhase}
-                  </span>
-                </div>
-                <div className="quest-dest-row">
-                  <strong>前往：{hud.quest.targetLabel}</strong>
-                  <span className={`quest-dist ${hud.quest.inArrivalZone ? 'arrived' : ''}`}>
-                    {hud.quest.inArrivalZone ? '★ 已抵达 · 按 [E] 签到' : `${hud.quest.distanceM} m`}
-                  </span>
-                </div>
+              <div className={`quest-banner compact ${hud.quest.sunsetWarning ? 'urgent' : ''}`}>
+                <strong>{hud.quest.targetLabel}</strong>
+                <span className={`quest-dist ${hud.quest.inArrivalZone ? 'arrived' : ''}`}>
+                  {hud.quest.inArrivalZone ? '[E] 签到' : `${hud.quest.distanceM}m`}
+                </span>
+                <span className="sun-clock">☀ {formatClock(hud.timeMinutes)}</span>
               </div>
             ) : (
               <div className="roam-banner">
-                <span className="campus-chip">{hud.campus}</span>
-                <strong>{hud.locationLabel}</strong>
+                {hud.locationLabel !== '室外校园' && <strong>{hud.locationLabel}</strong>}
                 {hud.floorLabel !== '地面' && <span className="floor-chip">{hud.floorLabel}</span>}
-                <span className="sun-clock">
-                  ☀ {formatClock(hud.timeMinutes)} · {hud.sunPhase}
-                </span>
+                <span className="sun-clock">☀ {formatClock(hud.timeMinutes)}</span>
               </div>
             )}
 
@@ -251,7 +266,6 @@ export function App() {
               <div className="boss-bar-wrap">
                 <div className="boss-bar-head">
                   <strong>★ {hud.nearestBoss.name}</strong>
-                  <span>体型 {Math.round(hud.nearestBoss.sizeRatio * 100)}%</span>
                 </div>
                 <div className="boss-bar-track">
                   <div
@@ -262,63 +276,61 @@ export function App() {
               </div>
             )}
 
-            {/* Live 3D Elevator Ride Status Bar */}
+            {/* Live 3D Elevator Floor LED */}
             {hud.elevatorRide && (
               <div className="elev-ride-banner">
                 <span className="elev-led-num">
                   {hud.elevatorRide.direction === 'up' ? '▲' : '▼'}{' '}
                   {String(hud.elevatorRide.currentFloor).padStart(2, '0')}F
                 </span>
-                <strong>{hud.elevatorRide.statusText}</strong>
               </div>
             )}
           </div>
 
-          {/* Top-Right: Clean Minimalist Game Menu Bar (Zero overlap at 1280x760!) */}
+          {/* Top-Right: Icon-Only Minimalist Toolbar */}
           <div className="rpg-top-right">
             <div className="rpg-toolbar-row">
               {!hud.pointerLocked && modal === 'none' && (
                 <button
                   type="button"
-                  className="nav-icon-btn accent"
+                  className="nav-icon-btn icon-only accent"
                   onClick={() => engineRef.current?.player?.requestPointerLock()}
-                  title="锁定第一人称鼠标视角（也可直接拖拽画面）"
+                  title="锁定第一人称视角"
                 >
-                  🎯 视角
+                  🎯
                 </button>
               )}
               <button
                 type="button"
-                className="nav-icon-btn"
+                className="nav-icon-btn icon-only"
                 onClick={() => engineRef.current?.toggleVehicle()}
                 title="切换单车 / 小电驴 [B]"
               >
-                {hud.buffs.vehicle === 'ebike' ? '⚡电驴' : hud.buffs.vehicle === 'bike' ? '🚲单车' : '🚲骑车'}
-                <kbd>B</kbd>
+                {hud.buffs.vehicle === 'ebike' ? '⚡' : '🚲'}
               </button>
               <button
                 type="button"
-                className="nav-icon-btn"
+                className="nav-icon-btn icon-only"
                 onClick={() => setModal('map')}
-                title="打开全校地图与快捷传送 [M]"
+                title="校园地图与传送 [M]"
               >
-                🗺地图<kbd>M</kbd>
+                🗺
               </button>
               <button
                 type="button"
-                className="nav-icon-btn"
+                className="nav-icon-btn icon-only"
                 onClick={() => setModal('transcript')}
-                title="查看 8 科 GPA 成绩单 [Tab]"
+                title="成绩单与技能说明 [Tab]"
               >
-                📜成绩
+                📜
               </button>
               <button
                 type="button"
-                className="nav-icon-btn"
+                className="nav-icon-btn icon-only"
                 onClick={() => setModal('settings')}
-                title="游戏设置与暂停 [Esc]"
+                title="设置 [Esc]"
               >
-                ⚙菜单
+                ⚙
               </button>
             </div>
             {settings?.showFps && (
@@ -326,16 +338,9 @@ export function App() {
                 {hud.fps} FPS · {hud.drawCalls} DC
               </span>
             )}
-            {/* Dynamic 5-Membrane E-Bike Tactical Squad Alert Pill (stacks cleanly below toolbar, zero HUD overlap!) */}
             {hud.activeSquad && (
-              <div className={`squad-alert-banner phase-${hud.activeSquad.phase}`}>
-                <div className="squad-alert-head">
-                  <strong>{hud.activeSquad.label}</strong>
-                  <span>
-                    存活 {hud.activeSquad.aliveCount}/{hud.activeSquad.totalCount}
-                  </span>
-                </div>
-                <div className="squad-alert-phase">{hud.activeSquad.phaseText}</div>
+              <div className={`squad-alert-banner compact phase-${hud.activeSquad.phase}`}>
+                🛵 {hud.activeSquad.aliveCount}/{hud.activeSquad.totalCount}
               </div>
             )}
           </div>
@@ -369,39 +374,20 @@ export function App() {
           {/* Event Toast Banner */}
           {toast && <div className="toast-banner">{toast}</div>}
 
-          {/* Bottom-Center: Sleek 8-Textbook Anime RPG Skill Hotbar */}
+          {/* Bottom-Center: Clean 8-Textbook Hotbar (no floating text banner above!) */}
           <div className="rpg-bottom">
-            <div className="active-skill-chip">
-              <span style={{ color: activeBook.color, fontWeight: 800 }}>
-                {activeBook.icon} {activeBook.name}
-              </span>
-              <span className="skill-divider">·</span>
-              <span className="skill-bind">
-                <kbd>左键/G</kbd> {activeBook.skillName}
-              </span>
-              {activeBook.secondaryName && (
-                <>
-                  <span className="skill-divider">·</span>
-                  <span className={`skill-bind ${activeSecondaryUnlocked ? 'ready' : 'locked'}`}>
-                    <kbd>R</kbd>{' '}
-                    {activeBook.id === 'chemistry'
-                      ? hud.buffs.chemMode === 'heat'
-                        ? '🔥 加热中(切制冷)'
-                        : '❄ 制冷中(切加热)'
-                      : activeSecondaryUnlocked
-                        ? activeBook.secondaryName
-                        : `${activeBook.secondaryName} (需3.7)`}
-                  </span>
-                </>
-              )}
-            </div>
-
             <div className="hotbar-row">
               {SUBJECTS.map((s, idx) => {
                 const selected = s.id === hud.activeBookId;
                 const cd = hud.cooldowns[s.id] ?? 0;
                 const cdPct = s.cooldownSec > 0 ? Math.min(100, (cd / s.cooldownSec) * 100) : 0;
                 const gpaVal = hud.subjectGpas[s.id] ?? 1.3;
+                const iconColor =
+                  s.id === 'chemistry'
+                    ? hud.buffs.chemMode === 'heat'
+                      ? '#e05535'
+                      : '#2b8fd6'
+                    : s.color;
                 return (
                   <button
                     key={s.id}
@@ -413,8 +399,8 @@ export function App() {
                   >
                     {cdPct > 1 && <div className="cd-curtain" style={{ height: `${cdPct}%` }} />}
                     <span className="slot-key">{idx + 1}</span>
-                    <span className="slot-gpa">{gpaVal.toFixed(1)}</span>
-                    <span className="slot-icon" style={{ color: s.color }}>
+                    <span className={`slot-gpa ${gpaVal >= 3.7 ? 'gold' : ''}`}>{gpaVal.toFixed(1)}</span>
+                    <span className="slot-icon" style={{ color: iconColor }}>
                       {s.icon}
                     </span>
                     <span className="slot-name">{s.short}</span>
@@ -457,13 +443,10 @@ export function App() {
                     {hud.elevatorPanel.currentFloor >= 11 ? '▼' : '▲'}
                   </span>
                   <strong>{String(hud.elevatorPanel.currentFloor).padStart(2, '0')}F</strong>
-                  <small>当前楼层</small>
                 </div>
                 <div className="elev-cop-grid">
                   {[...hud.elevatorPanel.floors].reverse().map((fl) => {
                     const isHere = fl === hud.elevatorPanel?.currentFloor;
-                    const desc =
-                      fl === 11 ? '1114 宿舍 / 顶层' : fl === 2 ? '二层连廊大厅 / 通往矮楼出口' : '一层非住宅区';
                     return (
                       <button
                         key={fl}
@@ -475,7 +458,6 @@ export function App() {
                         <span className="elev-btn-circle">{fl}</span>
                         <div className="elev-btn-meta">
                           <strong>{fl}F</strong>
-                          <small>{isHere ? '当前所在楼层' : desc}</small>
                         </div>
                       </button>
                     );
@@ -552,11 +534,10 @@ export function App() {
           {hud.phase === 'level_clear' && (
             <div className="modal-backdrop">
               <div className="rpg-modal result-modal">
-                <div className="result-badge success">★ 准点签到成功</div>
-                <h2>{hud.quest?.title ?? '本节课程'} · 顺利完成！</h2>
+                <div className="result-badge success">★ 准点签到</div>
+                <h2>{hud.quest?.title ?? '本节课程'} 完成</h2>
                 <p className="result-desc">
-                  你成功在太阳膜日落前冲进教室！当前加权总 GPA：
-                  <strong> {hud.weightedGpa.toFixed(2)}</strong>（{gpaRankName(hud.weightedGpa)}）
+                  总 GPA <strong>{hud.weightedGpa.toFixed(2)}</strong>
                 </p>
                 <div className="result-actions">
                   <button
@@ -564,14 +545,14 @@ export function App() {
                     className="rpg-btn ghost"
                     onClick={() => engineRef.current?.startFreeRoam()}
                   >
-                    先自由逛逛校园
+                    自由漫游
                   </button>
                   <button
                     type="button"
                     className="rpg-btn primary"
                     onClick={() => engineRef.current?.advanceNextLevel()}
                   >
-                    奔赴下一节课 →
+                    下一节课 →
                   </button>
                 </div>
               </div>
@@ -581,12 +562,10 @@ export function App() {
           {hud.phase === 'semester_victory' && (
             <div className="modal-backdrop">
               <div className="rpg-modal result-modal">
-                <div className="result-badge gold">🏆 本学期赶课大满贯</div>
-                <h2>恭喜你！全校 5 节课程全部通关！</h2>
+                <div className="result-badge gold">🏆 学期通关</div>
+                <h2>全校 5 节课全部签到完成</h2>
                 <p className="result-desc">
-                  最终加权总 GPA：<strong>{hud.weightedGpa.toFixed(2)}</strong>（
-                  {gpaRankName(hud.weightedGpa)}） · 累计膜服 {hud.defeatedCount} 只膜 · 击败校级
-                  Boss {hud.defeatedBossIds.length}/6 位！
+                  总 GPA <strong>{hud.weightedGpa.toFixed(2)}</strong> · 膜服 {hud.defeatedCount} · Boss {hud.defeatedBossIds.length}/6
                 </p>
                 <div className="result-actions">
                   <button
@@ -594,14 +573,14 @@ export function App() {
                     className="rpg-btn ghost"
                     onClick={() => engineRef.current?.returnToTitle()}
                   >
-                    返回主标题
+                    返回标题
                   </button>
                   <button
                     type="button"
                     className="rpg-btn primary"
                     onClick={() => engineRef.current?.startFreeRoam()}
                   >
-                    继续自由漫游全校
+                    继续漫游
                   </button>
                 </div>
               </div>
@@ -611,25 +590,22 @@ export function App() {
           {hud.phase === 'failed' && (
             <div className="modal-backdrop">
               <div className="rpg-modal result-modal">
-                <div className="result-badge danger">✕ 挂科警告 · GPA 跌落谷底</div>
-                <h2>惨遭巨佬膜拜碾压！</h2>
-                <p className="result-desc">
-                  提示：善用 [6]《程设》防火墙格挡膜拜、[4]《电磁》惯性浮空或 [B] 骑单车电驴拉开身位！
-                </p>
+                <div className="result-badge danger">✕ 挂科</div>
+                <h2>GPA 跌至 1.0</h2>
                 <div className="result-actions">
                   <button
                     type="button"
                     className="rpg-btn ghost"
                     onClick={() => engineRef.current?.returnToTitle()}
                   >
-                    返回主标题
+                    返回标题
                   </button>
                   <button
                     type="button"
                     className="rpg-btn primary"
                     onClick={() => engineRef.current?.retryCurrentLevel()}
                   >
-                    重修本节赶课 ↻
+                    重修本节 ↻
                   </button>
                 </div>
               </div>

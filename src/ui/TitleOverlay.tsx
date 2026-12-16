@@ -7,7 +7,6 @@ import {
   calcWeightedGpa,
 } from '@/gameplay/GameData';
 import type { GameMode, PlayerProfile, SaveGameData } from '@/gameplay/SaveManager';
-import { CLASS_LEVELS } from '@/gameplay/ClassScheduleSystem';
 
 interface TitleOverlayProps {
   existingSave: SaveGameData | null;
@@ -32,61 +31,72 @@ export function TitleOverlay({
   const [startDormId, setStartDormId] = useState(existingSave?.profile.startDormId ?? START_DORM_PRESETS[0].id);
 
   const deptList = Object.values(DEPTS);
-  const savedDept = existingSave ? DEPTS[existingSave.profile.deptId] : null;
   const savedGpa = existingSave ? calcWeightedGpa(existingSave.subjectGpas) : 0;
 
   return (
     <div className="title-overlay">
       <div className="title-vignette" />
       <div className={`title-card ${creating ? 'creator-mode' : ''}`}>
-        <div className="title-badge">USTC 3D 卡通校园动作 RPG</div>
         <h1 className="title-logo">膜 · 赶课</h1>
-        <p className="title-tagline">
-          三校区全实景建模 · 金寨路高架 · 8 本科大教材技能 · 在日落前突破巨佬膜赶去早八！
-        </p>
 
         {!creating ? (
           <div className="title-actions">
             {existingSave && (
-              <button type="button" className="rpg-btn primary lg" onClick={onContinue}>
-                <div className="btn-main-line">继续赶课 · {existingSave.profile.playerName}</div>
-                <div className="btn-sub-line">
-                  {savedDept?.name ?? '物院'} · GPA {savedGpa.toFixed(2)} ·{' '}
-                  {existingSave.mode === 'campaign'
-                    ? `第 ${existingSave.levelIndex + 1}/${CLASS_LEVELS.length} 节`
-                    : '自由漫游'}
-                </div>
+              <button
+                type="button"
+                className="rpg-btn primary lg title-continue-btn"
+                onClick={onContinue}
+                title={`${existingSave.profile.playerName} · GPA ${savedGpa.toFixed(2)}`}
+              >
+                继续游戏
               </button>
             )}
 
-            <button
-              type="button"
-              className={`rpg-btn ${existingSave ? 'secondary' : 'primary'} lg`}
-              onClick={() => setCreating(true)}
-            >
-              <div className="btn-main-line">开始新学期（创建角色与院系）</div>
-              <div className="btn-sub-line">从宿舍床上惊醒，自定义穿搭、院系加成并挑战 5 节全校赶课</div>
-            </button>
+            <div className="title-actions-row">
+              <button
+                type="button"
+                className={`rpg-btn ${existingSave ? 'secondary' : 'primary'} lg title-row-btn`}
+                onClick={() => setCreating(true)}
+              >
+                开始新学期
+              </button>
 
-            <button type="button" className="rpg-btn ghost lg" onClick={onQuickFreeRoam}>
-              <div className="btn-main-line">自由漫游模式</div>
-              <div className="btn-sub-line">解锁全 8 科 3.7 进阶技能与单车/电驴，畅游东西中三校区</div>
-            </button>
+              <button
+                type="button"
+                className="rpg-btn ghost lg title-row-btn"
+                onClick={onQuickFreeRoam}
+              >
+                自由漫游
+              </button>
+
+              <a
+                className="rpg-btn ghost title-github-btn"
+                href="https://github.com/gentorial/mol-game"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub"
+                title="GitHub"
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                  <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                </svg>
+              </a>
+            </div>
           </div>
         ) : (
           <div className="creator-panel">
             <div className="creator-grid">
               <div className="creator-col">
-                <label className="field-label">学生昵称</label>
+                <label className="field-label">昵称</label>
                 <input
                   className="rpg-input"
                   value={playerName}
                   maxLength={14}
                   onChange={(e) => setPlayerName(e.target.value)}
-                  placeholder="输入你的蜗壳昵称"
+                  placeholder="输入昵称"
                 />
 
-                <label className="field-label">穿搭配色（Q版衣色 / 书包色）</label>
+                <label className="field-label">穿搭</label>
                 <div className="swatch-row">
                   <span className="swatch-caption">上衣</span>
                   {SHIRT_COLOR_PRESETS.map((c) => (
@@ -114,7 +124,7 @@ export function TitleOverlay({
                   ))}
                 </div>
 
-                <label className="field-label">出发宿舍区</label>
+                <label className="field-label">出发宿舍</label>
                 <div className="dorm-list">
                   {START_DORM_PRESETS.map((d) => (
                     <button
@@ -124,14 +134,13 @@ export function TitleOverlay({
                       onClick={() => setStartDormId(d.id)}
                     >
                       <strong>{d.label}</strong>
-                      <span>{d.campus} · {d.desc}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="creator-col">
-                <label className="field-label">选择所属院系（影响对应教材 GPA 学习速率）</label>
+                <label className="field-label">院系</label>
                 <div className="dept-grid">
                   {deptList.map((d) => (
                     <button

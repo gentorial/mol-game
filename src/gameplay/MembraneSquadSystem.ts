@@ -233,14 +233,28 @@ export class MembraneSquadSystem {
     this.clear();
     const findB = (id: string) => buildings.find((b) => b.id === id);
 
-    // 1. West Campus Main Avenue (wide open dry avenue cleanly east of Teach 3A & pond!)
+    // 1. West Campus Main Avenue (east of Teach 3A)
     const t3a = findB('teach3a');
     if (t3a) {
       const spot = this.findClearAvenueSpot(t3a.bbox.maxx + 18, t3a.bbox.maxz + 24);
       this.createSquad('squad_west_ave', '西区电驴突击五膜队', spot.x, spot.z, -Math.PI * 0.5, false, difficultyScale);
     }
 
-    // 2. East Campus Main Avenue (south of Teach 5 heading toward Guo Moruo Plaza)
+    // 2. West Library Avenue
+    const wLib = findB('west_library');
+    if (wLib) {
+      const spot = this.findClearAvenueSpot(wLib.bbox.cx + 24, wLib.bbox.maxz + 32);
+      this.createSquad('squad_west_lib', '西图电驴五膜队', spot.x, spot.z, Math.PI * 0.5, false, difficultyScale);
+    }
+
+    // 3. Mid Campus Sports & Dorm Avenue
+    const gym = findB('gym');
+    if (gym) {
+      const spot = this.findClearAvenueSpot(gym.bbox.cx - 26, gym.bbox.maxz + 28);
+      this.createSquad('squad_mid_ave', '中区电驴五膜队', spot.x, spot.z, 0, false, difficultyScale);
+    }
+
+    // 4. East Campus Main Avenue (south of Teach 5 heading toward Guo Moruo Plaza)
     const t5 = findB('teach5');
     if (t5) {
       const spot = this.findClearAvenueSpot(t5.center.x - 14, t5.bbox.maxz + 44);

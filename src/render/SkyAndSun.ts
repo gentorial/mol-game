@@ -22,6 +22,9 @@ export class SkyAndSun {
   private readonly cloudGroup = new THREE.Group();
   private readonly cloudMat: THREE.ShaderMaterial;
   private readonly scene: THREE.Scene;
+  private shadowRes = 1024;
+  private lastQuantAngle = -999;
+  shadowNeedsRefresh = true;
   readonly sunDir = new THREE.Vector3(0.55, 0.72, 0.28).normalize();
   readonly horizonColor = new THREE.Color(0xeef6ff);
 
@@ -87,16 +90,16 @@ export class SkyAndSun {
     // Crisp High-Resolution Directional Sun Light + Balanced Sky/Ground Anime Bounce
     this.sunLight = new THREE.DirectionalLight(0xfff7e6, 1.52);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 1400;
-    const d = 118; // Tighter frustum -> significantly crisper anime building & tree shadows!
+    this.sunLight.shadow.mapSize.set(this.shadowRes, this.shadowRes);
+    this.sunLight.shadow.camera.near = 20;
+    this.sunLight.shadow.camera.far = 560;
+    const d = 124; // Crisp shadow frustum; texel-snapped each frame to eliminate shadow swimming!
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00018;
-    this.sunLight.shadow.normalBias = 0.055;
+    this.sunLight.shadow.bias = -0.00045;
+    this.sunLight.shadow.normalBias = 0.095;
     this.group.add(this.sunLight);
     this.group.add(this.sunLight.target);
 
@@ -209,17 +212,24 @@ export class SkyAndSun {
       [-450, 355, -880, 95], [1080, 310, 120, 72], [80, 385, -140, 62],
       [-1050, 305, -240, 78], [480, 360, -760, 86], [-240, 325, 840, 80],
     ];
+    const cloudInst = new THREE.InstancedMesh(puffGeo, this.cloudMat, cloudSeeds.length * 4);
+    const cDummy = new THREE.Object3D();
+    let ci = 0;
     for (const [cx, cy, cz, sz] of cloudSeeds) {
-      const cluster = new THREE.Group();
-      cluster.position.set(cx, cy, cz);
       for (let k = 0; k < 4; k++) {
-        const m = new THREE.Mesh(puffGeo, this.cloudMat);
-        m.position.set((k - 1.5) * sz * 0.48, Math.sin(k * 1.4) * sz * 0.14, (k % 2 - 0.5) * sz * 0.25);
-        m.scale.set(sz * (0.62 - Math.abs(k - 1.5) * 0.12), sz * 0.28, sz * 0.42);
-        cluster.add(m);
+        cDummy.position.set(
+          cx + (k - 1.5) * sz * 0.48,
+          cy + Math.sin(k * 1.4) * sz * 0.14,
+          cz + (k % 2 - 0.5) * sz * 0.25,
+        );
+        cDummy.scale.set(sz * (0.62 - Math.abs(k - 1.5) * 0.12), sz * 0.28, sz * 0.42);
+        cDummy.updateMatrix();
+        cloudInst.setMatrixAt(ci++, cDummy.matrix);
       }
-      this.cloudGroup.add(cluster);
     }
+    cloudInst.instanceMatrix.needsUpdate = true;
+    cloudInst.frustumCulled = false;
+    this.cloudGroup.add(cloudInst);
     this.group.add(this.cloudGroup);
 
     scene.add(this.group);
@@ -267,6 +277,18 @@ export class SkyAndSun {
     orb.position.set(0, -0.70 * orbScale, 0);
     this.sunBodyPivot.add(orb);
     this.sunUsingOrbModel = true;
+  }
+
+  setShadowMapSize(size: number): void {
+    const next = Math.max(512, Math.min(2048, size));
+    if (this.shadowRes === next) return;
+    this.shadowRes = next;
+    this.sunLight.shadow.mapSize.set(next, next);
+    if (this.sunLight.shadow.map) {
+      this.sunLight.shadow.map.dispose();
+      this.sunLight.shadow.map = null;
+    }
+    this.shadowNeedsRefresh = true;
   }
 
   getPhaseLabel(): string {
@@ -332,9 +354,34 @@ export class SkyAndSun {
       this.sunBodyPivot.rotation.x = THREE.MathUtils.lerp(-0.32, 1.18, progress);
     }
 
-    // Shadow frustum follows player cleanly
-    this.sunLight.position.copy(focusPos).addScaledVector(sunDir, 220);
-    this.sunLight.target.position.copy(focusPos);
+    // Shadow frustum snapped to light-space texel grid + quantized solar angle (0.5 deg steps)
+    // -> ZERO shadow swimming or tree/rock shadow-edge flicker while standing or walking!
+    const qAngle = Math.round(angle / 0.009) * 0.009;
+    if (qAngle !== this.lastQuantAngle) {
+      this.lastQuantAngle = qAngle;
+      this.shadowNeedsRefresh = true;
+    }
+    const qElev = Math.sin(qAngle);
+    const shadowSunDir = new THREE.Vector3(
+      Math.cos(qAngle),
+      Math.max(0.06, qElev * 0.92),
+      0.28,
+    ).normalize();
+    const worldUnitsPerTexel =
+      (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) / this.shadowRes;
+    const lightRight = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), shadowSunDir).normalize();
+    const lightUp = new THREE.Vector3().crossVectors(shadowSunDir, lightRight).normalize();
+    const snappedTarget = focusPos.clone();
+    const u = Math.round(snappedTarget.dot(lightRight) / worldUnitsPerTexel) * worldUnitsPerTexel;
+    const v = Math.round(snappedTarget.dot(lightUp) / worldUnitsPerTexel) * worldUnitsPerTexel;
+    const w = snappedTarget.dot(shadowSunDir);
+    snappedTarget
+      .copy(lightRight)
+      .multiplyScalar(u)
+      .addScaledVector(lightUp, v)
+      .addScaledVector(shadowSunDir, w);
+    this.sunLight.position.copy(snappedTarget).addScaledVector(shadowSunDir, 220);
+    this.sunLight.target.position.copy(snappedTarget);
     this.sunLight.target.updateMatrixWorld();
 
     // Color transitions (dawn -> bright anime day -> warm dusk)

@@ -6,6 +6,7 @@ import type {
   FloorPlanCollection,
   OsmRoadsData,
   Teach3PlansData,
+  V21ManifestData,
   WestGradeData,
 } from '@/types/world';
 import { ModelLoader } from '@/render/ModelLoader';
@@ -78,6 +79,29 @@ export const HIGH_POLY_MODEL_URLS: Record<string, string> = {
   fire_hydrant_cabinet: '/models/interiors/fire_hydrant_cabinet.glb',
   corridor_led_fixture: '/models/interiors/corridor_led_fixture.glb',
   water_dispenser_ustc: '/models/interiors/water_dispenser_ustc.glb',
+  // USTC V21 Full 3-Campus Real-Architecture Packs — Landmarks, Gates, Buildings & Enterable Shells (22)
+  v21_east_grandstand: '/models/v21/v21_east_grandstand.glb',
+  v21_west_cafe1958: '/models/v21/v21_west_cafe1958.glb',
+  v21_west_bus_station: '/models/v21/v21_west_bus_station.glb',
+  v21_east_main_gate: '/models/v21/v21_east_main_gate.glb',
+  v21_mid_west_gate: '/models/v21/v21_mid_west_gate.glb',
+  v21_west_east_gate: '/models/v21/v21_west_east_gate.glb',
+  v21_guomoruo_plaza: '/models/v21/v21_guomoruo_plaza.glb',
+  v21_pavilions_lakes: '/models/v21/v21_pavilions_lakes.glb',
+  v21_west_library_plaza: '/models/v21/v21_west_library_plaza.glb',
+  v21_mid_sports_complex: '/models/v21/v21_mid_sports_complex.glb',
+  v21_shell_teach1: '/models/v21/v21_shell_teach1.glb',
+  v21_shell_teach2: '/models/v21/v21_shell_teach2.glb',
+  v21_shell_teach3: '/models/v21/v21_shell_teach3.glb',
+  v21_shell_teach5: '/models/v21/v21_shell_teach5.glb',
+  v21_shell_mid_dorm6: '/models/v21/v21_shell_mid_dorm6.glb',
+  v21_shell_mid_art: '/models/v21/v21_shell_mid_art.glb',
+  v21_shell_mid_gym: '/models/v21/v21_shell_mid_gym.glb',
+  v21_shell_east_cafe1958: '/models/v21/v21_shell_east_cafe1958.glb',
+  v21_west_buildings: '/models/v21/v21_west_buildings.glb',
+  v21_mid_buildings: '/models/v21/v21_mid_buildings.glb',
+  v21_east_buildings: '/models/v21/v21_east_buildings.glb',
+  v21_gate_signs: '/models/v21/v21_gate_signs.glb',
 };
 
 export interface LoadedCampusAssets {
@@ -89,6 +113,7 @@ export interface LoadedCampusAssets {
   eastAxes: Array<[number, Array<[number, number]>]>;
   westGrade: WestGradeData;
   facadeRefs: FacadeRefMap;
+  v21Manifest?: V21ManifestData | null;
   models: HighPolyModelMap;
 }
 
@@ -105,13 +130,13 @@ export async function loadCampusAssets(
   materials: ToonMaterials,
   onProgress?: (pct: number, label: string) => void,
 ): Promise<LoadedCampusAssets> {
-  onProgress?.(10, '正在加载三校区地图、平面图与 Blender 5.3 高模资产...');
+  onProgress?.(10, '加载校园地图...');
   const modelLoader = new ModelLoader(materials);
   const resolvedModels: Record<string, string> = {};
   for (const [k, u] of Object.entries(HIGH_POLY_MODEL_URLS)) {
     resolvedModels[k] = assetUrl(u);
   }
-  const [campusMap, osmRoads, floorplans, teach3Plans, blueRoads, eastAxes, westGrade, facadeRefs, models] =
+  const [campusMap, osmRoads, floorplans, teach3Plans, blueRoads, eastAxes, westGrade, facadeRefs, v21Manifest, models] =
     await Promise.all([
       fetchJson<CampusMapData>('/data/campus_map.json'),
       fetchJson<OsmRoadsData>('/data/osm_roads.json'),
@@ -121,9 +146,10 @@ export async function loadCampusAssets(
       fetchJson<Array<[number, Array<[number, number]>]>>('/data/east_axes.json'),
       fetchJson<WestGradeData>('/data/west_grade.json'),
       fetchJson<FacadeRefMap>('/data/facade_refs.json'),
+      fetchJson<V21ManifestData>('/data/v21_manifest.json').catch(() => null),
       modelLoader.loadBatch(resolvedModels),
     ]);
-  onProgress?.(58, `已加载 ${models.size} 套 Blender 高模，正在初始化 Rapier3D 物理世界...`);
+  onProgress?.(58, '初始化场景...');
   return {
     campusMap,
     osmRoads,
@@ -133,6 +159,7 @@ export async function loadCampusAssets(
     eastAxes,
     westGrade,
     facadeRefs,
+    v21Manifest,
     models,
   };
 }

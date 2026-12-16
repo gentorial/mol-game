@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import type { ToonMaterials } from '@/render/ToonMaterials';
 import { batchStaticGroup } from '@/render/StaticBatcher';
+
+const V21_MULTINODE_RE =
+  /\/v21\/(v21_west_buildings|v21_mid_buildings|v21_east_buildings|v21_pavilions_lakes|v21_shell_east_cafe1958|v21_gate_signs)\.glb/i;
 
 /**
  * Loads Blender-exported .glb high-poly models and automatically adapts their PBR materials
@@ -11,10 +15,15 @@ import { batchStaticGroup } from '@/render/StaticBatcher';
 export class ModelLoader {
   private readonly loader = new GLTFLoader();
   private readonly cache = new Map<string, THREE.Group>();
+  private readonly bumpToonCache = new Map<string, THREE.MeshToonMaterial>();
   private readonly materials: ToonMaterials;
 
   constructor(materials: ToonMaterials) {
     this.materials = materials;
+    const draco = new DRACOLoader();
+    const base = (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
+    draco.setDecoderPath(`${base}/draco/`);
+    this.loader.setDRACOLoader(draco);
   }
 
   async load(url: string): Promise<THREE.Group | null> {
@@ -28,9 +37,15 @@ export class ModelLoader {
       const isElevPortal = url.includes('elevator_portal');
       const isTeach3Bridge = url.includes('teach3_skybridge_hero');
       const isMembraneOrb = url.includes('membrane_orb');
-      this.stylizeToAnimeToon(root, isTrafficCar, isElevPortal, isTeach3Bridge, isMembraneOrb);
-      // Merge identical-material sub-meshes inside every Blender GLB template (~10x draw-call reduction!)
-      batchStaticGroup(root);
+      const isV21 = url.includes('/v21/');
+      const isFoliage = /\/(tree_|hedge_|flowerbed_)/i.test(url);
+      const isV21MultiNode = V21_MULTINODE_RE.test(url);
+      this.stylizeToAnimeToon(root, isTrafficCar, isElevPortal, isTeach3Bridge, isMembraneOrb, isV21, isFoliage);
+      // Merge identical-material sub-meshes inside single-asset GLB templates (~10x draw-call reduction!)
+      // Keep multi-node V21 campus packs unbatched until V21CampusBuilder snaps each building to terrain!
+      if (!isV21MultiNode) {
+        batchStaticGroup(root);
+      }
       this.cache.set(url, root);
       return root.clone(true);
     } catch (err) {
@@ -56,11 +71,14 @@ export class ModelLoader {
     preserveElevDoors = false,
     preserveTeach3Crown = false,
     preserveMembraneRig = false,
+    isV21 = false,
+    isFoliage = false,
   ): void {
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
       obj.castShadow = true;
-      obj.receiveShadow = true;
+      // Disable leaf-on-leaf self-shadowing on stylized anime foliage crowns (prevents shadow acne flicker!)
+      obj.receiveShadow = !isFoliage;
       if (preserveCarPaint && (obj.name.includes('Chassis') || obj.name.includes('Cabin'))) {
         obj.userData.noBatch = true;
       }
@@ -84,8 +102,37 @@ export class ModelLoader {
             src.opacity < 0.92 ||
             /glass|window|water|lens|skylight/i.test(src.name);
           const hasEmissive = src.emissive && src.emissive.getHex() !== 0 && src.emissiveIntensity > 0.05;
-          const toon = this.materials.getToon(src.color ?? 0xffffff, {
-            doubleSide: src.side === THREE.DoubleSide || isGlass,
+
+          const rawHex = (src.color ?? new THREE.Color(isGlass ? 0x5894b8 : 0xffffff)).getHex();
+          const qCh = (v: number) => Math.min(255, Math.round(v / 16) * 16);
+          const hex = isV21
+            ? (qCh((rawHex >> 16) & 255) << 16) | (qCh((rawHex >> 8) & 255) << 8) | qCh(rawHex & 255)
+            : rawHex;
+
+          // For V21 exterior architecture, render window glass as opaque sky-reflective anime glass
+          // with negative polygonOffset (-1.5) so window panes NEVER Z-fight against recessed wall backings
+          // and NEVER break alpha-sorting when merged across 260 buildings!
+          if (isV21 && isGlass) {
+            const gKey = `v21glass|${hex}`;
+            const cachedGlass = this.bumpToonCache.get(gKey);
+            if (cachedGlass) return cachedGlass;
+            const gMat = this.materials.getToon(hex, {
+              doubleSide: false,
+              steps: 4,
+              transparent: false,
+              opacity: 1.0,
+              emissive: 0x3b76a0,
+              emissiveIntensity: 0.24,
+            }).clone();
+            gMat.polygonOffset = true;
+            gMat.polygonOffsetFactor = -1.5;
+            gMat.polygonOffsetUnits = -1.5;
+            this.bumpToonCache.set(gKey, gMat);
+            return gMat;
+          }
+
+          const toon = this.materials.getToon(hex, {
+            doubleSide: isV21 ? false : (src.side === THREE.DoubleSide || isGlass),
             steps: 4,
             transparent: isGlass,
             opacity: isGlass ? Math.min(0.74, src.opacity < 0.99 ? src.opacity : 0.56) : 1.0,
@@ -102,15 +149,20 @@ export class ModelLoader {
             clone.vertexColors = true;
             return clone;
           }
-          // Subtle tactile stone/brick micro-relief bump on architectural Blender walls (keeps 100% anime cel feel!)
-          if (!preserveMembraneRig && !isGlass && !hasEmissive && obj.geometry.attributes.uv && src.roughness > 0.58) {
+          // Subtle tactile stone/brick micro-relief bump on architectural Blender walls (cached by key so StaticBatcher merges all 260+ V21 buildings!)
+          if (!preserveMembraneRig && !isFoliage && !isGlass && !hasEmissive && obj.geometry.attributes.uv && src.roughness > 0.58) {
             const isBrick = /brick|terra|red/i.test(src.name);
             const bumpKey = isBrick ? 'terracottaBrick' : 'whiteStucco';
+            const ds = isV21 ? 0 : (src.side === THREE.DoubleSide ? 1 : 0);
+            const cacheKey = `${hex}|${bumpKey}|${ds}`;
+            const cachedBump = this.bumpToonCache.get(cacheKey);
+            if (cachedBump) return cachedBump;
             const bumpTex = this.materials.textures.getBump(bumpKey, 2, 2);
             if (bumpTex) {
               const clone = toon.clone();
               clone.bumpMap = bumpTex;
               clone.bumpScale = isBrick ? 0.032 : 0.016;
+              this.bumpToonCache.set(cacheKey, clone);
               return clone;
             }
           }
@@ -164,6 +216,10 @@ export class ModelLoader {
         inst.setMatrixAt(i, finalMat);
       });
       inst.instanceMatrix.needsUpdate = true;
+      // CRITICAL: compute real instanced bounds & disable wrong origin-sphere frustum culling
+      // so campus-wide trees, stone piers, flowerbeds, benches, lamps & bikes NEVER blink/pop out!
+      inst.computeBoundingSphere();
+      inst.frustumCulled = false;
       out.add(inst);
     });
 

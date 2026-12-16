@@ -1,4 +1,4 @@
-import { DEPTS, SUBJECTS, gpaRankName } from '@/gameplay/GameData';
+import { DEPTS, SUBJECTS } from '@/gameplay/GameData';
 
 interface TranscriptModalProps {
   playerName: string;
@@ -12,12 +12,12 @@ interface TranscriptModalProps {
 }
 
 const BOSS_STAMPS = [
-  { id: 'boss_shaoyuan', label: '少院全科 4.3（二教上空）' },
-  { id: 'boss_math', label: '数院巨佬 4.3（五教）' },
-  { id: 'boss_bio', label: '生院巨佬 4.3（西区生科楼）' },
-  { id: 'boss_chem', label: '化院巨佬 4.3（中区应化楼）' },
-  { id: 'boss_info', label: '信院巨佬 4.3（西区电一楼）' },
-  { id: 'boss_track', label: '东区操场疾风膜 3.3' },
+  { id: 'boss_shaoyuan', label: '少院 4.3 · 二教上空' },
+  { id: 'boss_math', label: '数院 4.3 · 五教' },
+  { id: 'boss_bio', label: '生院 4.3 · 生科楼' },
+  { id: 'boss_chem', label: '化院 4.3 · 应化楼' },
+  { id: 'boss_info', label: '信院 4.3 · 电一楼' },
+  { id: 'boss_track', label: '操场疾风膜 3.3' },
 ];
 
 /**
@@ -41,15 +41,14 @@ export function TranscriptModal({
       <div className="rpg-modal transcript-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h2>中国科学技术大学 · 个人学业成绩单</h2>
+            <h2>成绩单</h2>
             <p className="modal-sub">
-              {playerName} · {dept.full}（{dept.motto}） · 累计膜服 {defeatedCount} 只膜
+              {playerName} · {dept.name} · 膜服 {defeatedCount}
             </p>
           </div>
           <div className="gpa-seal">
-            <span>加权总 GPA</span>
+            <span>总 GPA</span>
             <strong>{weightedGpa.toFixed(2)}</strong>
-            <small>{gpaRankName(weightedGpa)}</small>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose}>
             ✕
@@ -79,27 +78,26 @@ export function TranscriptModal({
                     style={{ width: `${Math.min(100, prog)}%`, background: s.color }}
                   />
                 </div>
-                <div className="sub-foot">
-                  <span>{s.description}</span>
-                  {s.hasSecondary37 && (
+                {s.hasSecondary37 && (
+                  <div className="sub-foot">
                     <em className={unlocked37 ? 'unlocked' : 'locked'}>
-                      {unlocked37 ? '★ 3.7 [R] 进阶已解锁' : '需 GPA≥3.7 解锁 [R]'}
+                      {unlocked37 ? '★ 3.7 [R] 已解锁' : '3.7 解锁 [R]'}
                     </em>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
         <div className="boss-stamps-box">
-          <h3>全校巨佬膜膜服印章（存档永久生效）</h3>
+          <h3>巨佬印章</h3>
           <div className="boss-stamp-list">
             {BOSS_STAMPS.map((b) => {
               const done = defeatedSet.has(b.id);
               return (
                 <div key={b.id} className={`boss-stamp ${done ? 'done' : ''}`}>
-                  <span>{done ? '★ 已膜服' : '○ 未膜服'}</span>
+                  <span>{done ? '★' : '○'}</span>
                   <strong>{b.label}</strong>
                 </div>
               );

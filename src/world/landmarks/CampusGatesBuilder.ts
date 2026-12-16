@@ -42,6 +42,7 @@ export function buildAllCampusGates(
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
   campusMeta?: CampusMapData['meta'],
+  v21GateIds?: Set<string>,
 ): BuiltCampusGates {
   const root = new THREE.Group();
   root.name = 'ustc-all-campus-gates';
@@ -168,17 +169,19 @@ export function buildAllCampusGates(
     };
 
     if (def.id === 'east_west') {
-      // Iconic East Campus Jinzhai Road West Main Gate (13m clear arch + crimson fascia, locked to shared level datum!)
-      const opening = 13;
-      const side = 4.4;
-      for (const s of [-1, 1]) addBox(s * (opening + side) * 0.5, 0, side, 4.2, -1.2, 9.5, stoneCol, true, false, true);
-      addBox(0, 0, opening, 4.2, 5.85, 9.5, stoneCol, true, false, true);
-      addBox(0, -0.3, opening - 0.15, 3.5, 5.58, 5.85, roseCol, true, false, true);
-      addSign(0, -2.14, 7.6, 15, 2.25, '中国科学技术大学');
+      if (!v21GateIds?.has('east_west')) {
+        // Iconic East Campus Jinzhai Road West Main Gate (13m clear arch + crimson fascia, locked to shared level datum!)
+        const opening = 13;
+        const side = 4.4;
+        for (const s of [-1, 1]) addBox(s * (opening + side) * 0.5, 0, side, 4.2, -1.2, 9.5, stoneCol, true, false, true);
+        addBox(0, 0, opening, 4.2, 5.85, 9.5, stoneCol, true, false, true);
+        addBox(0, -0.3, opening - 0.15, 3.5, 5.58, 5.85, roseCol, true, false, true);
+        addSign(0, -2.14, 7.6, 15, 2.25, '中国科学技术大学');
+      }
       const [tx, tz] = coord(0, -16);
       teleports.push({
         id: 'gate_east_west',
-        label: '东区金寨路西大门（主校门）',
+        label: '东区西大门',
         campus: 'east',
         x: tx,
         y: terrain.heightAt(tx, tz) + 0.2,
@@ -201,9 +204,11 @@ export function buildAllCampusGates(
       addSign(-7.2, -0.78, 3.44, 0.95, 5.38, '中国科学技术大学', true);
       addCabin(-4.5, 3.7, 1.5, 3.0);
     } else if (def.id === 'mid_west') {
-      addBox(-5.0, 0, 1.55, 1.6, 0, 3.6, 0xdec8a2);
-      addBox(5.9, 0, 0.95, 1.45, 0, 3.1, 0xdec8a2);
-      addSign(-5.0, -0.83, 1.85, 0.82, 2.9, '中国科学技术大学', true);
+      if (!v21GateIds?.has('mid_west')) {
+        addBox(-5.0, 0, 1.55, 1.6, 0, 3.6, 0xdec8a2);
+        addBox(5.9, 0, 0.95, 1.45, 0, 3.1, 0xdec8a2);
+        addSign(-5.0, -0.83, 1.85, 0.82, 2.9, '中国科学技术大学', true);
+      }
     } else if (def.id === 'west_north') {
       // Iconic West Campus North Gate (15.0m burgundy stone monument wall + twin stone lions + 3 flagpoles)
       // Positioned cleanly on its real OSM center island between the twin lanes of 济慈路 (NO colliding cabin or 4F block!)
@@ -243,10 +248,12 @@ export function buildAllCampusGates(
         yaw: Math.PI,
       });
     } else if (def.id === 'west_east') {
-      addRoundCabin(7.3, 1, 1.72);
-      addBox(4.2, 1, 0.65, 2.8, 0, 3.6, stoneCol);
-      addBox(6.0, 1, 4.3, 2.8, 3.6, 4.3, stoneCol);
-      addBox(-10.4, 0.3, 5.7, 0.78, 0, 1.48, 0xc9be9f);
+      if (!v21GateIds?.has('west_east')) {
+        addRoundCabin(7.3, 1, 1.72);
+        addBox(4.2, 1, 0.65, 2.8, 0, 3.6, stoneCol);
+        addBox(6.0, 1, 4.3, 2.8, 3.6, 4.3, stoneCol);
+        addBox(-10.4, 0.3, 5.7, 0.78, 0, 1.48, 0xc9be9f);
+      }
     }
   }
 
@@ -419,7 +426,7 @@ function buildPreciseOldNorthGate(
   const [tpX, tpZ] = toW(0, -15);
   return {
     id: 'old_north_gate',
-    label: '东区老北门（玉泉北路樱花道）',
+    label: '东区老北门',
     campus: 'east',
     x: tpX,
     y: terrain.heightAt(tpX, tpZ) + 0.2,

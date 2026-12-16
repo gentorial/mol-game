@@ -117,9 +117,9 @@ export const BACKPACK_COLOR_PRESETS = [
 ] as const;
 
 export const START_DORM_PRESETS = [
-  { id: 'mid_dorm6_1114', label: '中区 6# 1114 室', campus: '中校区', desc: '离三教与体育馆都很近' },
-  { id: 'teach3_south', label: '西区宿舍区（近三教）', campus: '西校区', desc: '下楼即达也西湖与三教' },
-  { id: 'east_library_tp', label: '东区宿舍区（近老北门）', campus: '东校区', desc: '毗邻樱花大道与一教二教' },
+  { id: 'mid_dorm6_1114', label: '中区 6# 1114', campus: '中校区', desc: '中校区' },
+  { id: 'teach3_south', label: '西区宿舍', campus: '西校区', desc: '西校区' },
+  { id: 'east_library_tp', label: '东区宿舍', campus: '东校区', desc: '东校区' },
 ] as const;
 
 export interface SubjectSpec {
@@ -154,7 +154,7 @@ export const SUBJECTS: SubjectSpec[] = [
     secondaryName: '3.7 坐标系缩小',
     hasSecondary37: true,
     baseStaminaCost: 5,
-    cooldownSec: 0.35,
+    cooldownSec: 0.42,
     dependencies: [],
     description: '发射随机数列 a0..an 弹幕；GPA≥3.7 按 [R] 立垂直坐标系按 f(x)→0 缩小膜。',
   },
@@ -168,8 +168,8 @@ export const SUBJECTS: SubjectSpec[] = [
     color: '#6a5acd',
     hex: 0x6a5acd,
     skillName: '线性变换',
-    baseStaminaCost: 11,
-    cooldownSec: 2.2,
+    baseStaminaCost: 10,
+    cooldownSec: 2.0,
     dependencies: [{ id: 'mathanalysis', weight: 0.55 }],
     description: '对前方正方体区域做视野驱动的线性压缩/剪切变换，冻结区域内所有膜并造成伤害。',
   },
@@ -225,7 +225,7 @@ export const SUBJECTS: SubjectSpec[] = [
     skillName: '冷热扇区',
     secondaryName: '切换 加热/制冷',
     baseStaminaCost: 8,
-    cooldownSec: 0.9,
+    cooldownSec: 0.95,
     dependencies: [{ id: 'mathanalysis', weight: 0.3 }],
     description: '加热使膜变红膨胀上浮，制冷使膜变蓝缩小迟缓；按 [R] 切换冷热模式。',
   },
@@ -239,13 +239,13 @@ export const SUBJECTS: SubjectSpec[] = [
     color: '#5a6f9e',
     hex: 0x5a6f9e,
     skillName: '逻辑防火墙',
-    baseStaminaCost: 10,
+    baseStaminaCost: 9,
     cooldownSec: 1.0,
     dependencies: [
       { id: 'linearalgebra', weight: 0.5 },
       { id: 'mathanalysis', weight: 0.1 },
     ],
-    description: '在前方展开六边形免疫护盾，直接格挡膜的书籍技能与膜拜（挡膜拜消耗更多精神力）。',
+    description: '在前方展开六边形免疫护盾，格挡膜的技能与膜拜。',
   },
   {
     id: 'biology',
@@ -260,7 +260,7 @@ export const SUBJECTS: SubjectSpec[] = [
     baseStaminaCost: 9,
     cooldownSec: 2.0,
     dependencies: [{ id: 'chemistry', weight: 0.55 }],
-    description: '投掷感染扩散场，使膜持续掉血减速并互相传染（无程设免疫时自身也会略减速）。',
+    description: '投掷感染扩散场，使膜持续掉血减速并互相传染。',
   },
   {
     id: 'novel',
@@ -271,13 +271,170 @@ export const SUBJECTS: SubjectSpec[] = [
     icon: '📖',
     color: '#c98f4f',
     hex: 0xc98f4f,
-    skillName: '摸鱼回蓝',
+    skillName: '应急慢充',
     baseStaminaCost: 0,
-    cooldownSec: 0.8,
+    cooldownSec: 1.35,
     dependencies: [],
-    description: '零消耗翻页加速精神力恢复；注意总 GPA 越高，摸鱼恢复加成越弱！',
+    description: '应急翻页回蓝，看小说时移速降低，连续翻页效率衰减。',
   },
 ];
+
+export const BASE_MAX_STAMINA = 100;
+export const CAT_OVERCHARGE_STAMINA = 200;
+export const NOVEL_MOVE_SPEED_MULT = 0.62;
+
+/**
+ * Computes 《小说》 emergency stamina recovery efficiency with BOTH GPA penalty
+ * and continuous rapid-flip diminishing returns (`fatigueStack` >= 0).
+ */
+export function calcNovelRecovery(
+  weightedGpa: number,
+  fatigueStack = 0,
+): { burst: number; passiveBonus: number; gpaMult: number; fatigueMult: number; efficiencyPct: number } {
+  const gpaMult = Math.max(0.22, 1.22 - (weightedGpa - 1.0) * 0.30);
+  const clampedFatigue = Math.max(0, fatigueStack);
+  const fatigueMult = Math.max(0.2, 1 / (1 + clampedFatigue * 0.55));
+  const burst = Math.max(1, Math.round(7.5 * gpaMult * fatigueMult));
+  const passiveBonus = Number((2.2 * gpaMult * fatigueMult).toFixed(3));
+  const efficiencyPct = Math.round(fatigueMult * 100);
+  return { burst, passiveBonus, gpaMult, fatigueMult, efficiencyPct };
+}
+
+/**
+ * Natural stamina regeneration per second (clamped to BASE_MAX_STAMINA by caller):
+ *  - Base moving regen: 1.8/s (halved to 0.9/s when <20%)
+ *  - Standing still doubles base regen (3.6/s)
+ *  - Holding 《小说》 adds modest emergency passive regen scaled by GPA & fatigue
+ */
+export function calcNaturalStaminaRegen(
+  currentStamina: number,
+  moving: boolean,
+  readingNovel: boolean,
+  weightedGpa: number,
+  novelFatigue = 0,
+): number {
+  let regen = currentStamina < 20 ? 0.9 : 1.8;
+  if (!moving) regen *= 2.0;
+  if (readingNovel) {
+    regen += calcNovelRecovery(weightedGpa, novelFatigue).passiveBonus;
+  }
+  return Number(regen.toFixed(3));
+}
+
+// ─── 7-Textbook GPA Evolution & Combat Balance Curves ────────────────────────
+
+export function gpaTierNorm(subGpa: number): number {
+  return Math.max(0, Math.min(1, (subGpa - 1.0) / 3.3));
+}
+
+export function calcMechanicsEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  const s37 = Math.max(0, subGpa - 3.7);
+  return {
+    mass: Number((1.0 + n * 2.2).toFixed(2)),
+    blockScale: Number((0.85 + n * 0.72).toFixed(2)),
+    launchSpeed: Number((10.5 + n * 12.5).toFixed(2)),
+    pierceCount: subGpa >= 4.0 ? 2 : subGpa >= 3.0 ? 1 : 0,
+    armorBreak: subGpa >= 3.0,
+    tier: subGpa >= 3.7 ? 3 : subGpa >= 3.0 ? 2 : 1,
+    shockRadius: Number((13.0 + s37 * 8.0).toFixed(2)),
+    shockDamage: Math.round(42 + s37 * 38),
+    shockForce: Number((22 + s37 * 14).toFixed(1)),
+    shockCooldown: 3.6,
+  };
+}
+
+/** True kinetic energy damage curve (E_k proportional to m * v^2) so higher Mechanics GPA hits drastically harder! */
+export function calcMechanicsKineticDamage(mass: number, speed: number): number {
+  const raw = 12 + 0.14 * Math.max(0.5, mass) * speed * speed;
+  return Math.round(Math.max(12, Math.min(135, raw)));
+}
+
+export function calcMathEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  const s37 = Math.max(0, subGpa - 3.7);
+  const projectileCount = subGpa >= 3.7 ? 3 : subGpa >= 2.7 ? 2 : 1;
+  return {
+    projectileCount,
+    spreadRad: projectileCount === 3 ? 0.075 : projectileCount === 2 ? 0.05 : 0,
+    projSpeed: Number((31 + n * 11).toFixed(1)),
+    positiveChance: Number(Math.min(1, 0.72 + n * 0.34).toFixed(3)),
+    // Balanced per-shard damage so multi-shard evolution rewards aim & crowd-spread without runaway DPS!
+    shardScale: projectileCount === 3 ? 0.62 : projectileCount === 2 ? 0.74 : 1.0,
+    axisLength: Number((26 + s37 * 16).toFixed(1)),
+    axisWidth: Number((4.6 + s37 * 3.0).toFixed(2)),
+    axisShrinkRate: Number((0.24 + s37 * 0.30).toFixed(3)),
+    axisCooldown: 5.5,
+  };
+}
+
+export function calcLinearAlgebraEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  const cubeSide = Number((6.2 + n * 3.2).toFixed(2));
+  return {
+    cubeSide,
+    captureRadius: Number((cubeSide * 0.68).toFixed(2)),
+    duration: Number((3.2 + n * 1.6).toFixed(2)),
+    maxAngVel: subGpa >= 4.3 ? 999 : Number((6.5 + (subGpa - 1.0) * 2.6).toFixed(2)),
+    dpsMult: Number((0.85 + n * 0.95).toFixed(3)),
+    pullStrength: subGpa >= 3.0 ? Number((4.5 + (subGpa - 3.0) * 2.4).toFixed(2)) : 0,
+  };
+}
+
+export function calcElectromagnetismEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  const s37 = Math.max(0, subGpa - 3.7);
+  return {
+    walkSpeed: Number((11.5 + n * 4.3).toFixed(2)),
+    sprintSpeed: Number((15.5 + n * 6.5).toFixed(2)),
+    responsiveness: Number((2.2 + n * 2.4).toFixed(2)),
+    levitateDrain: Number((3.8 - n * 1.9).toFixed(2)),
+    fieldRadius: Number((9.5 + s37 * 7.5).toFixed(2)),
+    fieldPush: Number((18 + s37 * 20).toFixed(1)),
+    fieldShockDps: Number((24 + s37 * 28).toFixed(1)),
+    fieldDrain: Number((3.0 - Math.min(1, s37 / 0.6) * 1.3).toFixed(2)),
+  };
+}
+
+export function calcChemistryEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  return {
+    range: Number((10.5 + n * 5.5).toFixed(2)),
+    coneDot: Number((0.66 - n * 0.18).toFixed(3)),
+    thermalDelta: Number((0.62 + n * 0.43).toFixed(3)),
+    baseDamage: 24,
+    canDetonate: subGpa >= 3.0,
+    detonateDamage: Math.round(34 + Math.max(0, subGpa - 3.0) * 18),
+    detonateRadius: 5.0,
+    canDeepFreeze: subGpa >= 3.0,
+  };
+}
+
+export function calcProgrammingEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  return {
+    duration: Number((4.4 + n * 3.1).toFixed(2)),
+    shieldScale: Number((1.0 + n * 0.42).toFixed(2)),
+    upkeepDrain: Number((3.6 - n * 2.0).toFixed(2)),
+    blockCost: Math.round(16 - n * 9),
+    counterRadius: Number((7.5 + n * 3.5).toFixed(2)),
+    counterDamage: Math.round(22 + n * 28),
+    counterForce: Number((14 + n * 8).toFixed(1)),
+  };
+}
+
+export function calcBiologyEvolution(subGpa: number) {
+  const n = gpaTierNorm(subGpa);
+  return {
+    zoneRadius: Number((5.4 + n * 2.8).toFixed(2)),
+    zoneDuration: Number((7.0 + n * 3.5).toFixed(2)),
+    dotDps: Number((11.5 + n * 14.5).toFixed(2)),
+    spreadRadius: Number((5.2 + n * 3.3).toFixed(2)),
+    canCorpseRupture: subGpa >= 3.0,
+    ruptureRadius: Number((5.8 + Math.max(0, subGpa - 3.0) * 1.6).toFixed(2)),
+    ruptureDamage: Math.round(22 + Math.max(0, subGpa - 3.0) * 14),
+  };
+}
 
 export function calcWeightedGpa(subjectGpas: Record<string, number>): number {
   let num = 0;

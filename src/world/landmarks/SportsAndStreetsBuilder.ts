@@ -712,7 +712,11 @@ export function buildSportsAndStreets(
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(markPos, 3));
       geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, materials.getToon(0xf4f6f9, { doubleSide: true }));
+      const markMat = materials.getToon(0xf4f6f9, { doubleSide: true }).clone();
+      markMat.polygonOffset = true;
+      markMat.polygonOffsetFactor = -4;
+      markMat.polygonOffsetUnits = -4;
+      const mesh = new THREE.Mesh(geo, markMat);
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -721,7 +725,11 @@ export function buildSportsAndStreets(
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(yellowPos, 3));
       geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, materials.getToon(0xe8be4a, { doubleSide: true }));
+      const yellowMat = materials.getToon(0xe8be4a, { doubleSide: true }).clone();
+      yellowMat.polygonOffset = true;
+      yellowMat.polygonOffsetFactor = -4;
+      yellowMat.polygonOffsetUnits = -4;
+      const mesh = new THREE.Mesh(geo, yellowMat);
       mesh.receiveShadow = true;
       group.add(mesh);
     }

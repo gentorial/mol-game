@@ -7,6 +7,10 @@ export interface DynamicBodyRecord {
   mesh: THREE.Mesh;
   halfExtents: [number, number, number];
   createdAt: number;
+  mass: number;
+  pierceLeft: number;
+  armorBreak: boolean;
+  hitCooldowns: Map<string, number>;
 }
 
 /**
@@ -123,17 +127,18 @@ export class PhysicsWorld {
     halfExtents: [number, number, number],
     velocity: THREE.Vector3,
     mesh: THREE.Mesh,
+    opts?: { mass?: number; density?: number; pierceLeft?: number; armorBreak?: boolean },
   ): DynamicBodyRecord {
     const rbDesc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(pos.x, pos.y, pos.z)
       .setLinvel(velocity.x, velocity.y, velocity.z)
       .setAngularDamping(0.6)
-      .setLinearDamping(0.25);
+      .setLinearDamping(0.22);
     const body = this.world.createRigidBody(rbDesc);
     const colDesc = RAPIER.ColliderDesc.cuboid(halfExtents[0], halfExtents[1], halfExtents[2])
       .setRestitution(0.22)
       .setFriction(0.75)
-      .setDensity(1.4);
+      .setDensity(opts?.density ?? 1.4);
     this.world.createCollider(colDesc, body);
 
     const rec: DynamicBodyRecord = {
@@ -142,6 +147,10 @@ export class PhysicsWorld {
       mesh,
       halfExtents,
       createdAt: performance.now(),
+      mass: opts?.mass ?? 1.0,
+      pierceLeft: opts?.pierceLeft ?? 0,
+      armorBreak: opts?.armorBreak ?? false,
+      hitCooldowns: new Map(),
     };
     this.dynamicBodies.push(rec);
     return rec;

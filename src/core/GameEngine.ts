@@ -22,8 +22,13 @@ import {
 } from '@/gameplay/ClassScheduleSystem';
 import {
   advanceSubjectProgress,
+  BASE_MAX_STAMINA,
+  calcNaturalStaminaRegen,
+  calcNovelRecovery,
   calcWeightedGpa,
+  CAT_OVERCHARGE_STAMINA,
   dropSubjectGpa,
+  NOVEL_MOVE_SPEED_MULT,
   SUBJECTS,
 } from '@/gameplay/GameData';
 import {
@@ -103,6 +108,8 @@ export class GameEngine {
   private fpsAccum = 0;
   private fpsFrames = 0;
   private currentFps = 60;
+  private shadowFrameTick = 0;
+  private lastShadowFocus = new THREE.Vector3(99999, 99999, 99999);
   private hudTimer = 0;
   private cullTimer = 0;
   private cullTargets: THREE.Object3D[] = [];
@@ -130,8 +137,9 @@ export class GameEngine {
 
   readonly subjectGpas: Record<string, number> = {};
   readonly subjectProgress: Record<string, number> = {};
-  stamina = 100;
-  readonly maxStamina = 100;
+  stamina = BASE_MAX_STAMINA;
+  readonly maxStamina = BASE_MAX_STAMINA;
+  readonly catOverchargeStamina = CAT_OVERCHARGE_STAMINA;
 
   onHudUpdate?: (snap: HudSnapshot) => void;
   onToast?: (msg: string) => void;
@@ -142,8 +150,8 @@ export class GameEngine {
     this.camera = new THREE.PerspectiveCamera(
       64,
       Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
-      0.12,
-      3600,
+      0.3,
+      2000,
     );
     this.scene.add(this.camera);
 
@@ -151,9 +159,11 @@ export class GameEngine {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -169,6 +179,7 @@ export class GameEngine {
       Math.max(1, container.clientWidth),
       Math.max(1, container.clientHeight),
     );
+    this.postProcess.excludeFromGBuffer(this.sky.group);
     this.physics = new PhysicsWorld();
     this.audio = new AudioManager();
 
@@ -191,16 +202,22 @@ export class GameEngine {
   async init(onProgress?: (pct: number, label: string) => void): Promise<BuiltCampusWorld> {
     const assets = await loadCampusAssets(this.materials, onProgress);
 
-    onProgress?.(68, '初始化 Rapier3D WASM 物理世界...');
+    onProgress?.(68, '初始化物理...');
     await this.physics.init(this.scene);
 
-    onProgress?.(80, '构建三校区卡通地形、金寨路高架与无缝教学楼/宿舍室内...');
+    onProgress?.(80, '构建校园...');
     const campus = buildCampusWorld(assets, this.materials, this.physics);
     this.world = campus;
     this.scene.add(campus.group);
     this.cullTargets = [];
     campus.group.traverse((obj) => {
       if (obj.userData?.distanceCullCenter) this.cullTargets.push(obj);
+      // Ensure EVERY InstancedMesh across the entire world (trees, stone fence piers, flowerbeds,
+      // road curbs/lamps/cones, AC units, etc.) has valid bounds and never pops/flickers on camera rotation!
+      if (obj instanceof THREE.InstancedMesh) {
+        obj.computeBoundingSphere();
+        obj.frustumCulled = false;
+      }
     });
 
     // Ensure 1958 Coffee interactive point exists if cafe building is present
@@ -209,7 +226,7 @@ export class GameEngine {
       campus.interactables.push({
         id: 'cafe_1958_coffee',
         kind: 'coffee',
-        label: '在 USTC 1958 咖啡馆来杯拿铁（回满精神力 + 提速）',
+        label: '1958 拿铁',
         x: cafe1958.center.x,
         y: cafe1958.baseY + 1.2,
         z: cafe1958.bbox.maxz + 3.5,
@@ -243,11 +260,10 @@ export class GameEngine {
       assets.models,
       campus.waterPolys,
     );
-    this.squads.onNotify = (msg) => this.notify(msg);
     this.skills = new SkillSystem(this.scene, this.membranes, this.physics, this.audio);
     this.schedule = new ClassScheduleSystem(this.scene);
 
-    this.membranes.onPlayerWorshipped = ({ membrane, knockDir }) => {
+    this.membranes.onPlayerWorshipped = ({ knockDir }) => {
       if (this.phase !== 'playing') return;
       if (this.skills?.tryBlockWorship(this.makeSkillCtx())) return;
 
@@ -264,11 +280,8 @@ export class GameEngine {
       const subName = SUBJECTS.find((s) => s.id === drop.subjectId)?.short ?? '综合';
       if (drop.failed && this.mode === 'campaign') {
         this.enterPhase('failed');
-        this.notify(`你被 ${membrane.name} 膜至 GPA 1.0，惨遭挂科！`);
       } else {
-        this.notify(
-          `遭 ${membrane.name} 膜拜击中！《${subName}》GPA ${drop.oldGpa.toFixed(1)} → ${drop.newGpa.toFixed(1)}`,
-        );
+        this.notify(`${subName} GPA ${drop.oldGpa.toFixed(1)}→${drop.newGpa.toFixed(1)}`);
       }
       this.syncSave();
     };
@@ -283,35 +296,35 @@ export class GameEngine {
         this.syncSave();
       }
       const activeBook = this.player?.getActiveBookId() ?? 'mechanics';
-      this.recordSubjectUse(activeBook, actor.isBoss ? 55 : 22);
-      this.notify(
-        actor.isBoss
-          ? `★ 成功膜服校级 Boss【${actor.name}】！该巨佬已在全存档中永久服软！`
-          : `已膜服 ${actor.name}，它退后并摆出了尊敬的膜拜姿态！`,
-      );
+      const xpReward = actor.isBoss ? 55 : actor.archetype === 'mimic' ? 42 : actor.archetype === 'tank' ? 32 : 22;
+      this.recordSubjectUse(activeBook, xpReward);
+      if (actor.isBoss) {
+        this.notify(`★ 膜服 ${actor.name}`);
+      }
     };
 
     this.membranes.spawnCampusDemoMembranes(
       campus.buildings,
       this.save?.defeatedBossIds ?? [],
       1.0,
+      campus.waterPolys,
+      campus.campusBounds,
     );
     this.squads.spawnDefaultCampusSquads(campus.buildings, 1.0);
 
     this.player.onToggleWireDebug = () => {
       const next = !this.physics.isDebugVisible();
       this.physics.setDebugVisible(next);
-      this.notify(next ? '已开启 F3 Rapier3D 碰撞线框' : '已关闭 F3 物理调试层');
+      this.notify(next ? 'F3 线框开' : 'F3 线框关');
     };
     this.player.onTogglePostProcess = () => {
       this.postProcess.enabled = !this.postProcess.enabled;
-      this.notify(this.postProcess.enabled ? '已开启 F4 动漫 Sobel 描边' : '已关闭 F4 描边后处理');
+      this.notify(this.postProcess.enabled ? 'F4 描边开' : 'F4 描边关');
     };
     this.player.onPrimaryAction = () => this.triggerPrimaryAction();
     this.player.onSecondaryAction = () => this.triggerSecondaryAction();
     this.player.onClearRigidBodies = () => {
       this.physics.clearDynamicBodies(this.scene);
-      this.notify('已清除召唤的力学刚体');
     };
     this.player.onInteract = () => this.tryInteract();
     this.player.onWorship = () => this.tryPlayerWorship();
@@ -459,12 +472,13 @@ export class GameEngine {
       this.world.buildings,
       this.save?.defeatedBossIds ?? [],
       1.0,
+      this.world.waterPolys,
+      this.world.campusBounds,
     );
     this.squads?.spawnDefaultCampusSquads(this.world.buildings, 1.0);
     this.teleportById(spawnTeleportId, true);
     this.enterPhase('playing');
     this.audio.playUiClick();
-    this.notify('已进入自由漫游模式：三校区建筑、全 8 本课本技能与载具均已解锁！');
   }
 
   launchCampaignLevel(levelIndex: number, overrideStartTpId?: string): void {
@@ -492,6 +506,8 @@ export class GameEngine {
       this.world.buildings,
       this.save?.defeatedBossIds ?? [],
       spec.difficultyScale,
+      this.world.waterPolys,
+      this.world.campusBounds,
     );
     this.squads?.spawnDefaultCampusSquads(this.world.buildings, spec.difficultyScale);
 
@@ -500,7 +516,6 @@ export class GameEngine {
     this.player.playWakeUpAnimation();
     this.enterPhase('playing');
     this.audio.playClassBell();
-    this.notify(`${spec.title}：${spec.subtitle}`);
   }
 
   spawnSquadAmbush(): void {
@@ -560,7 +575,6 @@ export class GameEngine {
     this.elevatorPanelOpen = false;
     if (fromFloor === targetFloor) {
       this.closeElevatorPanel();
-      this.notify(`您已在 ${targetFloor}F 电梯厅`);
       return;
     }
     const p = this.physics.getPlayerCenter();
@@ -685,7 +699,6 @@ export class GameEngine {
         this.elevatorRide = null;
         this.elevatorExitDoorClose = { floor: destFloor, t: 0 };
         this.player.controlsEnabled = this.phase === 'playing' && !this.uiModalOpen;
-        this.notify(`叮咚！已乘坐中区六号楼电梯抵达 ${destFloor}F`);
       }
     }
   }
@@ -716,27 +729,30 @@ export class GameEngine {
 
     const dpr = window.devicePixelRatio || 1;
     if (next.quality === 'high') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.75));
+      this.renderer.setPixelRatio(Math.min(dpr, 1.6));
       this.renderer.shadowMap.enabled = true;
       this.sky.sunLight.castShadow = true;
-      this.camera.far = 2600;
+      this.sky.setShadowMapSize(2048);
+      this.camera.far = 2000;
       this.postProcess.enabled = true;
-      this.postProcess.setGBufferScale(1.0);
+      this.postProcess.setGBufferScale(0.9);
     } else if (next.quality === 'balanced') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.35));
+      this.renderer.setPixelRatio(Math.min(dpr, 1.15));
       this.renderer.shadowMap.enabled = true;
       this.sky.sunLight.castShadow = true;
-      this.camera.far = 1700;
+      this.sky.setShadowMapSize(1024);
+      this.camera.far = 1450;
       this.postProcess.enabled = true;
-      this.postProcess.setGBufferScale(0.68);
+      this.postProcess.setGBufferScale(0.65);
     } else {
       // 'fast' preset for low-end laptops & mobile GPUs -> rock-solid 60+ FPS!
       this.renderer.setPixelRatio(Math.min(dpr, 1.0));
       this.renderer.shadowMap.enabled = false;
       this.sky.sunLight.castShadow = false;
-      this.camera.far = 1250;
+      this.camera.far = 1200;
       this.postProcess.enabled = false;
     }
+    this.renderer.shadowMap.needsUpdate = true;
     this.camera.updateProjectionMatrix();
 
     this.onResize();
@@ -773,7 +789,7 @@ export class GameEngine {
     if (res.leveledUp) {
       const sub = SUBJECTS.find((s) => s.id === subjectId);
       this.audio.playGpaLevelUp();
-      this.notify(`✨ 《${sub?.name ?? subjectId}》GPA 提升至 ${res.newGpa.toFixed(1)}！`);
+      this.notify(`✨ ${sub?.short ?? subjectId} GPA ${res.newGpa.toFixed(1)}`);
     }
     this.syncSave();
   }
@@ -793,7 +809,10 @@ export class GameEngine {
         return true;
       },
       addStamina: (amount: number) => {
-        this.stamina = Math.min(this.maxStamina, this.stamina + amount);
+        // Never clamp down cat-overcharged stamina (>100); normal sources only refill up to base 100!
+        if (this.stamina < this.maxStamina) {
+          this.stamina = Math.min(this.maxStamina, this.stamina + amount);
+        }
       },
       recordSubjectUse: (subId: string, delta: number) => this.recordSubjectUse(subId, delta),
       notify: (msg: string) => this.notify(msg),
@@ -803,7 +822,7 @@ export class GameEngine {
   triggerPrimaryAction(): void {
     if (!this.player || !this.skills || this.phase !== 'playing') return;
     if (this.player.vehicle === 'ebike') {
-      this.notify('骑电动车需双手握把，无法翻阅课本！按 [B] 切回自行车或下车');
+      this.notify('电驴不可用书');
       return;
     }
     this.skills.triggerPrimary(this.player.getActiveBookId(), this.makeSkillCtx());
@@ -812,7 +831,7 @@ export class GameEngine {
   triggerSecondaryAction(): void {
     if (!this.player || !this.skills || this.phase !== 'playing') return;
     if (this.player.vehicle === 'ebike') {
-      this.notify('骑电动车时无法施放课本技能！按 [B] 切换载具');
+      this.notify('电驴不可用书');
       return;
     }
     this.skills.triggerSecondary(this.player.getActiveBookId(), this.makeSkillCtx());
@@ -828,13 +847,6 @@ export class GameEngine {
           : 'none';
     this.player.setVehicle(next);
     this.audio.playUiClick();
-    if (next === 'bike') {
-      this.notify('🚲 已骑上校园单车（速度提升，右手仍可施放课本技能，撞膜可撞飞）');
-    } else if (next === 'ebike') {
-      this.notify('⚡ 已骑上校园小电驴（极速冲刺！双手握把无法拿书，撞膜无伤撞飞）');
-    } else {
-      this.notify('🚶 已停放载具，切换回步行模式');
-    }
   }
 
   tryPlayerWorship(): void {
@@ -842,9 +854,10 @@ export class GameEngine {
     const target = this.membranes.getNearestWorshippable(this.physics.getPlayerCenter(), 6.8);
     if (!target) return;
     this.worshipCooldown = 1.6;
-    this.stamina = Math.min(this.maxStamina, this.stamina + 8);
+    if (this.stamina < this.maxStamina) {
+      this.stamina = Math.min(this.maxStamina, this.stamina + 8);
+    }
     this.audio.playUiClick();
-    this.notify(`🙇 你向【${target.name}】行了一记标准的科大膜拜礼！（精神力 +8）`);
   }
 
   tryInteract(): void {
@@ -891,40 +904,37 @@ export class GameEngine {
       const dist = Math.hypot(p.x - it.x, p.z - it.z);
       if (dist <= it.radius) {
         if (it.kind === 'cat') {
-          this.stamina = Math.min(this.maxStamina, this.stamina + 30);
+          this.stamina = Math.max(this.stamina, this.catOverchargeStamina);
+          this.skills?.resetNovelFatigue();
           this.audio.playCatMeow();
           if (this.save) {
             this.save.stats.catsPetted++;
             this.syncSave();
           }
-          this.notify(`🐱 撸了${it.label.replace('抚摸 ', '')}，呼噜呼噜~ 精神力 +30！`);
           return;
         }
         if (it.kind === 'coffee') {
-          this.stamina = this.maxStamina;
+          this.stamina = Math.max(this.stamina, this.maxStamina);
+          this.skills?.resetNovelFatigue();
           this.coffeeBoostSec = 45;
           this.audio.playGpaLevelUp();
-          this.notify('☕ 喝下一杯 USTC 1958 拿铁！精神力回满，45秒移速 +25%！');
           return;
         }
         if ((it.kind === 'bus_stop' || it.kind === 'shuttle') && it.targetTeleportId) {
           this.audio.playUiClick();
-          this.teleportById(it.targetTeleportId);
+          this.teleportById(it.targetTeleportId, true);
           return;
         }
       }
     }
   }
 
-  teleportById(id: string, silent = false): boolean {
+  teleportById(id: string, _silent = false): boolean {
     const loc = this.world?.teleports.find((t) => t.id === id);
     if (!loc || !this.player) return false;
     this.player.flyMode = false;
     const pitch = id === 'teach3_south' ? 0.08 : id === 'mid_sports_complex' ? 0.05 : -0.04;
     this.player.teleport(loc.x, loc.y, loc.z, loc.yaw, pitch);
-    if (!silent) {
-      this.notify(`已前往：${loc.label}`);
-    }
     return true;
   }
 
@@ -936,7 +946,7 @@ export class GameEngine {
     if (this.lastQuestState?.active && this.lastQuestState.inArrivalZone && this.lastQuestState.level) {
       this.activePrompt = {
         key: 'E',
-        label: `签到上课 · ${this.lastQuestState.level.courseName}`,
+        label: '签到',
         accent: '#f5b72b',
       };
     } else if (
@@ -945,7 +955,7 @@ export class GameEngine {
       !this.elevatorPanelOpen &&
       Math.hypot(p.x - this.world.midDorm6.elevatorPos.x, p.z - this.world.midDorm6.elevatorPos.z) < 4.8
     ) {
-      this.activePrompt = { key: 'E', label: '呼叫并乘坐中区 6# 电梯（2F 连廊大厅 ↔ 11F 宿舍）' };
+      this.activePrompt = { key: 'E', label: '乘电梯' };
     } else {
       for (const it of this.world.interactables) {
         if (Math.hypot(p.x - it.x, p.z - it.z) <= it.radius) {
@@ -959,7 +969,7 @@ export class GameEngine {
     if (nearM) {
       this.activeWorshipPrompt = {
         key: 'Q',
-        label: `膜拜 ${nearM.name}`,
+        label: '膜拜',
         accent: '#e09a3e',
       };
     }
@@ -1011,30 +1021,34 @@ export class GameEngine {
       focusPos = orbitCenter;
       this.sky.update(dt * 0.25, focusPos);
       this.world?.updateExternal(dt, this.elapsed);
+      this.world?.updateV21Shells(this.camera.position.x, this.camera.position.z, true);
     } else {
       // Playing or modal overlays
       const activeBook = this.player?.getActiveBookId() ?? 'mechanics';
       const weightedGpa = calcWeightedGpa(this.subjectGpas);
 
       if (this.phase === 'playing' && !this.uiModalOpen) {
-        // Stamina rules from 《膜游戏想法》 Section 5:
-        //  - <20% halves regen
-        //  - Standing still doubles regen
-        //  - Holding 《小说》 accelerates regen, inversely scaled by GPA!
+        // Stamina rules: slower natural & 《小说》 emergency regen (only fills up to 100, never trims 200 cat overcharge!)
         const moving = this.player?.isMoving() ?? false;
-        let regen = this.stamina < 20 ? 2.1 : 4.2;
-        if (!moving) regen *= 2.0;
-        if (activeBook === 'novel') {
-          const novelMult = Math.max(0.25, 1.35 - (weightedGpa - 1.0) * 0.32);
-          regen += 5.5 * novelMult;
+        const readingNovel = activeBook === 'novel' && this.player?.vehicle !== 'ebike';
+        if (this.stamina < this.maxStamina) {
+          const regen = calcNaturalStaminaRegen(
+            this.stamina,
+            moving,
+            readingNovel,
+            weightedGpa,
+            this.skills?.novelFatigue ?? 0,
+          );
+          this.stamina = Math.min(this.maxStamina, this.stamina + regen * dt);
         }
-        this.stamina = Math.min(this.maxStamina, this.stamina + regen * dt);
 
         if (this.player && this.skills) {
           this.player.emLevitate = this.skills.emLevitate;
+          this.player.emGpa = this.subjectGpas.electromagnetism ?? 1.5;
           const coffeeMult = this.coffeeBoostSec > 0 ? 1.25 : 1.0;
           const bioMult = this.skills.bioSlowSec > 0 ? 0.68 : 1.0;
-          this.player.speedMultiplier = coffeeMult * bioMult;
+          const novelMult = readingNovel ? NOVEL_MOVE_SPEED_MULT : 1.0;
+          this.player.speedMultiplier = coffeeMult * bioMult * novelMult;
         }
 
         this.updateElevatorRide(dt);
@@ -1048,6 +1062,7 @@ export class GameEngine {
       focusPos = this.physics.getPlayerCenter();
       this.sky.update(this.phase === 'playing' && !this.uiModalOpen ? dt : 0, focusPos);
       this.world?.updateExternal(dt, this.elapsed);
+      this.world?.updateV21Shells(focusPos.x, focusPos.z, false);
 
       if (this.phase === 'playing' && !this.uiModalOpen) {
         const ctx = this.makeSkillCtx();
@@ -1058,6 +1073,7 @@ export class GameEngine {
           focusPos,
           weightedGpa,
           this.skills?.emField ?? false,
+          this.subjectGpas.electromagnetism ?? 1.5,
         );
         this.squads?.update(
           dt,
@@ -1084,9 +1100,7 @@ export class GameEngine {
             this.schedule.markLatePenaltyApplied();
             const drop = dropSubjectGpa(this.subjectGpas, qs.level.subjectId);
             this.audio.playHitPlayer();
-            this.notify(
-              `🌇 太阳膜已完成日落膜拜！你迟到了，GPA ${drop.oldGpa.toFixed(1)} → ${drop.newGpa.toFixed(1)}`,
-            );
+            this.notify(`🌇 迟到 · GPA ${drop.oldGpa.toFixed(1)}→${drop.newGpa.toFixed(1)}`);
             this.syncSave();
           }
         }
@@ -1114,10 +1128,24 @@ export class GameEngine {
     this.materials.waterMat.uniforms.uSunColor.value.copy(this.sky.sunLight.color);
     this.materials.waterMat.uniforms.uFogColor.value.copy(this.sky.horizonColor);
 
+    // Smart shadow-map refresh (never double-rendered during G-buffer pass; throttled when stationary!)
+    this.shadowFrameTick++;
+    const movedForShadow = this.lastShadowFocus.distanceToSquared(focusPos) > 0.45;
+    const shouldRefreshShadow =
+      this.renderer.shadowMap.enabled &&
+      (this.sky.shadowNeedsRefresh ||
+        (movedForShadow && this.shadowFrameTick % 2 === 0) ||
+        this.shadowFrameTick % 4 === 0);
+    if (shouldRefreshShadow) {
+      this.sky.shadowNeedsRefresh = false;
+      this.lastShadowFocus.copy(focusPos);
+    }
+
     if (this.physics.isDebugVisible()) {
+      if (shouldRefreshShadow) this.renderer.shadowMap.needsUpdate = true;
       this.renderer.render(this.scene, this.camera);
     } else {
-      this.postProcess.render();
+      this.postProcess.render(shouldRefreshShadow);
     }
 
     this.hudTimer += dt;
@@ -1194,6 +1222,14 @@ export class GameEngine {
         bioSlowSec: Math.ceil(this.skills?.bioSlowSec ?? 0),
         mathAxisActive: this.skills?.isMathAxisActive ?? false,
         laCubeActive: this.skills?.isLaCubeActive ?? false,
+        catOvercharge: Math.max(0, Math.round(this.stamina) - this.maxStamina),
+        novelReading:
+          (this.player?.getActiveBookId() ?? 'mechanics') === 'novel' &&
+          this.player?.vehicle !== 'ebike',
+        novelEfficiencyPct: calcNovelRecovery(
+          calcWeightedGpa(this.subjectGpas),
+          this.skills?.novelFatigue ?? 0,
+        ).efficiencyPct,
       },
       quest:
         qs && qs.active && qs.level

@@ -455,7 +455,7 @@ function buildCurvedViaduct(
     const lookZ = vf.uz * 0.85 + vf.rz * 0.52;
     teleports.push({
       id: 'jinzhai_viaduct_tp',
-      label: '金寨路高架桥观景天桥（东区↔中区实景高架）',
+      label: '金寨路天桥',
       campus: 'mid',
       x: vx,
       y: overlookY + 0.15,
@@ -662,7 +662,7 @@ function buildCampusMicroEnvironment(
   const stopDefs: Array<{ id: string; label: string; x: number; z: number; rotY: number; dest: string }> = [
     {
       id: 'stop_west_jici',
-      label: '济慈路×英才路校车站（乘校车去中区）',
+      label: '校车 → 中区',
       x: t3a ? t3a.center.x - 14 : -705,
       z: t3a ? t3a.bbox.minz - 16 : -215,
       rotY: 0,
@@ -670,7 +670,7 @@ function buildCampusMicroEnvironment(
     },
     {
       id: 'stop_mid_sports',
-      label: '中区体育中心校车站（乘校车去东区）',
+      label: '校车 → 东区',
       x: gym ? gym.bbox.minx - 18 : 42,
       z: gym ? gym.bbox.minz - 12 : -178,
       rotY: Math.PI,
@@ -678,7 +678,7 @@ function buildCampusMicroEnvironment(
     },
     {
       id: 'stop_east_lib',
-      label: '东区图书馆校车站（乘校车回西区三教）',
+      label: '校车 → 西区',
       x: eLib ? eLib.center.x + 22 : 655,
       z: eLib ? eLib.bbox.maxz + 16 : 36,
       rotY: Math.PI,
@@ -797,7 +797,7 @@ function buildCampusEntities(
     interactables.push({
       id: 'shuttle_bus_ride',
       kind: 'shuttle',
-      label: '搭乘科大校园班车（直达东区/中区）',
+      label: '乘校车',
       x: shuttlePath[0][0],
       y: terrain.heightAt(shuttlePath[0][0], shuttlePath[0][1]) + 1.2,
       z: shuttlePath[0][1],
@@ -851,14 +851,14 @@ function buildCampusEntities(
   const catDefs: Array<{ id: string; name: string; x: number; z: number; rotY: number }> = [];
   const wLib = findB('west_library');
   if (wLib && isClearPropSpot(wLib.center.x + 10, wLib.bbox.maxz + 12, buildings, terrain, 1.5)) {
-    catDefs.push({ id: 'cat_west_lib', name: '西图学霸橘猫（摸猫回精神力）', x: wLib.center.x + 10, z: wLib.bbox.maxz + 12, rotY: -0.4 });
+    catDefs.push({ id: 'cat_west_lib', name: '撸猫', x: wLib.center.x + 10, z: wLib.bbox.maxz + 12, rotY: -0.4 });
   }
   const dorm6 = findB('mid_dorm6');
   if (dorm6 && isClearPropSpot(dorm6.center.x + 6, dorm6.bbox.maxz + 5.5, buildings, terrain, 1.5)) {
-    catDefs.push({ id: 'cat_dorm6', name: '中区六号楼宿管猫（摸猫回精神力）', x: dorm6.center.x + 6, z: dorm6.bbox.maxz + 5.5, rotY: 0.2 });
+    catDefs.push({ id: 'cat_dorm6', name: '撸猫', x: dorm6.center.x + 6, z: dorm6.bbox.maxz + 5.5, rotY: 0.2 });
   }
   const [yexiIx, yexiIz] = campusMeta?.yexi_island_center ?? [-665.4, -279.8];
-  catDefs.push({ id: 'cat_yexi', name: '也西湖一心亭湖猫（摸猫回精神力）', x: yexiIx + 5.2, z: yexiIz + 2.4, rotY: 1.1 });
+  catDefs.push({ id: 'cat_yexi', name: '撸猫', x: yexiIx + 5.2, z: yexiIz + 2.4, rotY: 1.1 });
 
   if (catModel && catDefs.length > 0) {
     g.add(
@@ -872,7 +872,7 @@ function buildCampusEntities(
     interactables.push({
       id: c.id,
       kind: 'cat',
-      label: `抚摸 ${c.name}`,
+      label: c.name,
       x: c.x,
       y: terrain.heightAt(c.x, c.z) + 0.5,
       z: c.z,

@@ -42,6 +42,10 @@ import {
   buildExternalCityAndEntities,
   type CampusInteractable,
 } from '@/world/landmarks/ExternalCityBuilder';
+import {
+  buildV21CampusAssets,
+  type EnterableBuildingTarget,
+} from '@/world/landmarks/V21CampusBuilder';
 
 export interface BuiltCampusWorld {
   group: THREE.Group;
@@ -49,10 +53,12 @@ export interface BuiltCampusWorld {
   buildings: BuildingInstance[];
   waterPolys: Array<{ id: string; name: string; polygon: Point2[] }>;
   roadPolys: Array<{ id: string; name: string; polygon: Point2[] }>;
+  campusBounds: Point2[][];
   osmRoads: OsmRoadsData;
   teleports: TeleportLocation[];
   interactables: CampusInteractable[];
   updateExternal: (dt: number, elapsed: number) => void;
+  updateV21Shells: (px: number, pz: number, forceExterior?: boolean) => void;
   midDorm6: BuiltMidDorm6 | null;
   interiorCount: number;
 }
@@ -73,7 +79,7 @@ export function buildCampusWorld(
   const root = new THREE.Group();
   root.name = 'ustc-campus-world';
 
-  const { campusMap, osmRoads, floorplans, teach3Plans, eastAxes, westGrade, facadeRefs, models } = assets;
+  const { campusMap, osmRoads, floorplans, teach3Plans, eastAxes, westGrade, facadeRefs, v21Manifest, models } = assets;
 
   // 1. Parse East / Mid / West campus buildings + Real OSM/Overture Hefei surrounding city skyline!
   const buildings: BuildingInstance[] = [];
@@ -209,6 +215,7 @@ export function buildCampusWorld(
 
   // 6. Build Seamless In-World Interiors + Exterior Anime Shells
   const teleports: TeleportLocation[] = [];
+  const enterableTargets = new Map<string, EnterableBuildingTarget>();
   let midDorm6: BuiltMidDorm6 | null = null;
   let interiorCount = 0;
 
@@ -218,6 +225,13 @@ export function buildCampusWorld(
     midDorm6 = buildMidDorm6(dorm6Bldg, materials, physics, models);
     root.add(midDorm6.group);
     teleports.push(midDorm6.spawnRoom1114, midDorm6.lobbyEntrance);
+    enterableTargets.set('mid_dorm6', {
+      key: 'mid_dorm6',
+      interiorGroup: midDorm6.group,
+      bbox: dorm6Bldg.bbox,
+      enterPad: 4.8,
+      exitPad: 7.8,
+    });
     interiorCount++;
   }
 
@@ -237,6 +251,20 @@ export function buildCampusWorld(
       builtT3.insideRoom3A101,
       builtT3.cWingEntrance,
     );
+    let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
+    for (const tb of t3List) {
+      if (tb.bbox.minx < minx) minx = tb.bbox.minx;
+      if (tb.bbox.maxx > maxx) maxx = tb.bbox.maxx;
+      if (tb.bbox.minz < minz) minz = tb.bbox.minz;
+      if (tb.bbox.maxz > maxz) maxz = tb.bbox.maxz;
+    }
+    enterableTargets.set('teach3', {
+      key: 'teach3',
+      interiorGroup: builtT3.group,
+      bbox: { minx, maxx, minz, maxz, cx: (minx + maxx) * 0.5, cz: (minz + maxz) * 0.5, w: maxx - minx, d: maxz - minz },
+      enterPad: 6.0,
+      exitPad: 9.0,
+    });
     interiorCount += t3List.length;
   }
 
@@ -248,30 +276,85 @@ export function buildCampusWorld(
     const built = buildPlanBuilding(b, plan, materials, physics, models);
     root.add(built.group);
     teleports.push(built.entrance);
+    enterableTargets.set(b.id, {
+      key: b.id,
+      interiorGroup: built.group,
+      bbox: b.bbox,
+      enterPad: 5.0,
+      exitPad: 8.0,
+    });
     interiorCount++;
   }
 
-  // 6d. Photo-accurate bespoke USTC signature landmarks (Blender 5.3 hero GLBs + vr.shouxi360 verified!)
-  const signatures = buildSignatureLandmarks(buildings, plazaPolys, terrain, materials, physics, models, osmRoads, waterPolys);
-  root.add(signatures.group);
-  teleports.push(...signatures.teleports);
-
-  // 6e. All remaining exterior campus buildings (Blender instanced East dorms + textured anime walls!) + facades
-  buildExteriorBuildings(root, buildings, facadeRefs, materials, physics, models);
-  root.add(buildCampusFacadeDetails(buildings, facadeRefs, terrain, materials));
-  root.add(buildCampusSkybridges(buildings, materials, physics));
-
-  // 7. Precision Landmarks: East USTC1958 Cafe, 7 Active Gates + Old North Gate, Yexi Pavilion & Metasequoia, Sports & Streets
+  // 6c-2. East USTC1958 Cafe seamless interior (built before V21 so its V21 exterior shell can toggle smoothly!)
   const cafe1958 = buildCafe1958(terrain, materials, physics, campusMap.meta?.cafe1958_center);
   root.add(cafe1958.group);
   teleports.push(cafe1958.entrance);
+  const c1958Center = campusMap.meta?.cafe1958_center ?? [cafe1958.entrance.x, cafe1958.entrance.z - 5];
+  enterableTargets.set('east_ustc1958_cafe', {
+    key: 'east_ustc1958_cafe',
+    interiorGroup: cafe1958.group,
+    bbox: {
+      minx: c1958Center[0] - 11.5,
+      maxx: c1958Center[0] + 11.5,
+      minz: c1958Center[1] - 7.0,
+      maxz: c1958Center[1] + 7.0,
+      cx: c1958Center[0],
+      cz: c1958Center[1],
+      w: 23,
+      d: 14,
+    },
+    enterPad: 5.0,
+    exitPad: 8.0,
+  });
   interiorCount++;
 
-  const allGates = buildAllCampusGates(eastAxes, terrain, materials, physics, models, campusMap.meta);
+  // 6c-3. USTC V21 Full 3-Campus Real-Architecture Overhaul (244+ buildings, 10 bespoke landmarks & 8 enterable shells!)
+  const v21 = buildV21CampusAssets(buildings, terrain, physics, models, v21Manifest, enterableTargets);
+  root.add(v21.group);
+  teleports.push(...v21.teleports);
+
+  // 6d. Photo-accurate bespoke USTC signature landmarks (skips any landmark upgraded by V21 while keeping teleports!)
+  const signatures = buildSignatureLandmarks(
+    buildings,
+    plazaPolys,
+    terrain,
+    materials,
+    physics,
+    models,
+    osmRoads,
+    waterPolys,
+    v21.replacedIds,
+    {
+      hasGuoMoruoPlaza: v21.hasGuoMoruoPlaza,
+      hasMidGymShell: models.has('v21_shell_mid_gym'),
+    },
+  );
+  root.add(signatures.group);
+  teleports.push(...signatures.teleports);
+
+  // 6e. All remaining exterior campus buildings not covered by V21 + fallback facades
+  buildExteriorBuildings(root, buildings, facadeRefs, materials, physics, models, v21.replacedIds);
+  root.add(buildCampusFacadeDetails(buildings, facadeRefs, terrain, materials, v21.replacedIds));
+  if (v21.replacedIds.size === 0) {
+    root.add(buildCampusSkybridges(buildings, materials, physics));
+  }
+
+  // 7. Precision Landmarks: 7 Active Gates + Old North Gate, Yexi Pavilion & Metasequoia, Sports & Streets
+  const allGates = buildAllCampusGates(eastAxes, terrain, materials, physics, models, campusMap.meta, v21.v21GateIds);
   root.add(allGates.group);
   teleports.push(...allGates.teleports);
 
-  const nature = buildNatureLandmarks(buildings, waterPolys, terrain, materials, physics, models, campusMap.meta);
+  const nature = buildNatureLandmarks(
+    buildings,
+    waterPolys,
+    terrain,
+    materials,
+    physics,
+    models,
+    campusMap.meta,
+    { hasPavilions: v21.hasPavilions, hasWestCafe1958: v21.hasWestCafe1958 },
+  );
   root.add(nature.group);
   teleports.push(nature.yexiPavilionTeleport);
 
@@ -328,7 +411,8 @@ export function buildCampusWorld(
       child.name === 'west-campus-skybridges' ||
       child.name === 'ustc-signature-landmarks' ||
       child.name === 'ustc-all-campus-gates' ||
-      child.name === 'campus-nature-landmarks'
+      child.name === 'ustc-nature-landmarks' ||
+      child.name === 'sports-and-anime-streets'
     ) {
       batchStaticGroup(child);
     }
@@ -337,7 +421,7 @@ export function buildCampusWorld(
   external.interactables.push({
     id: 'cafe_1958_coffee',
     kind: 'coffee',
-    label: '在 USTC1958 买一杯咖啡（满精神力+冲刺加速）',
+    label: '1958 拿铁',
     x: cafe1958.entrance.x,
     y: cafe1958.entrance.y + 0.8,
     z: cafe1958.entrance.z - 5.0,
@@ -348,7 +432,7 @@ export function buildCampusWorld(
   if (terrain.underpass) {
     teleports.push({
       id: 'jinzhai_underpass',
-      label: '金寨路下穿通道（中区↔东区）',
+      label: '金寨路下穿通道',
       campus: 'mid',
       x: terrain.underpass.westPortal.x,
       y: terrain.underpass.westPortal.y + 0.3,
@@ -361,14 +445,18 @@ export function buildCampusWorld(
   // Prioritize West Campus Core hero landmarks right at the top of the quick-teleport drawer!
   const priorityOrder = [
     'teach3_south',
+    'v21_east_grandstand_tp',
+    'v21_west_cafe1958_tp',
     'teach3_2f_bridge',
     'teach3_3b_1f',
     'teach3_3a101',
     'west_library_tower',
     'yexi_island_pavilion',
+    'v21_yijian_pavilion_tp',
     'west_student_center_tp',
     'west_synchrotron_tp',
     'gate_west_north',
+    'gate_east_west',
     'teach3_c',
     'jinzhai_viaduct_tp',
     'jinzhai_underpass',
@@ -390,16 +478,24 @@ export function buildCampusWorld(
     return 0;
   });
 
+  const campusBounds = [
+    campusMap.meta?.campus_bounds?.west,
+    campusMap.meta?.campus_bounds?.mid,
+    campusMap.meta?.campus_bounds?.east,
+  ].filter((p): p is Point2[] => Boolean(p && p.length >= 3));
+
   return {
     group: root,
     terrain,
     buildings,
     waterPolys,
     roadPolys,
+    campusBounds,
     osmRoads,
     teleports,
     interactables: external.interactables,
     updateExternal: external.update,
+    updateV21Shells: v21.updateShells,
     midDorm6,
     interiorCount,
   };
@@ -504,6 +600,7 @@ function buildExteriorBuildings(
   materials: ToonMaterials,
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
+  v21ReplacedIds?: Set<string>,
 ): void {
   const bGroup = new THREE.Group();
   bGroup.name = 'campus-exterior-buildings';
@@ -512,7 +609,13 @@ function buildExteriorBuildings(
   const eastDormTransforms: Array<{ pos: [number, number, number]; rotY?: number; scale: [number, number, number] }> = [];
 
   for (const b of buildings) {
-    if (b.hasInterior || SIGNATURE_CUSTOM_IDS.has(b.id) || SIGNATURE_CUSTOM_IDS.has(b.mapId)) continue; // Handled by interior or signature builder!
+    if (
+      b.hasInterior ||
+      SIGNATURE_CUSTOM_IDS.has(b.id) ||
+      SIGNATURE_CUSTOM_IDS.has(b.mapId) ||
+      v21ReplacedIds?.has(b.id) ||
+      v21ReplacedIds?.has(b.mapId)
+    ) continue; // Handled by interior, V21 or signature builder!
     if (b.polygon.length < 3) continue;
 
     // GPU-Instanced Blender 5.3 High-Poly East Campus Pitched-Roof Dormitories (~42 rectangular dorms in ~10 draw calls!)

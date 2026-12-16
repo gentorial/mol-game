@@ -84,129 +84,260 @@ export function buildSignatureLandmarks(
   models?: HighPolyModelMap,
   osmRoads?: OsmRoadsData,
   waterPolys: Array<{ id: string; name: string; polygon: Point2[] }> = [],
+  v21ReplacedIds?: Set<string>,
+  v21Flags?: { hasGuoMoruoPlaza?: boolean; hasMidGymShell?: boolean },
 ): BuiltSignatureLandmarks {
   const root = new THREE.Group();
   root.name = 'ustc-signature-landmarks';
   const teleports: TeleportLocation[] = [];
 
   const findB = (id: string) => buildings.find((b) => b.id === id || b.mapId === id);
+  const hasV21 = (b?: BuildingInstance | null) =>
+    Boolean(b && v21ReplacedIds && (v21ReplacedIds.has(b.id) || v21ReplacedIds.has(b.mapId)));
 
-  // 1. 西区图书馆 (Blender 5.3 Hero GLB: Beveled Brick Podium + Steel-Ribbed Barrel-Vault Glass Arch + 12F Tower!)
+  // 1. 西区图书馆
   const westLib = findB('west_library');
   if (westLib) {
-    teleports.push(buildWestLibrarySignature(root, westLib, terrain, materials, physics, models));
+    if (hasV21(westLib)) {
+      const tpZ = westLib.bbox.maxz + 24;
+      teleports.push({
+        id: 'west_library_tower',
+        label: '西区图书馆',
+        campus: 'west',
+        x: westLib.bbox.cx,
+        y: terrain.heightAt(westLib.bbox.cx, tpZ) + 0.3,
+        z: tpZ,
+        yaw: 0,
+        note: 'V21 实景建筑：西区图书馆主塔 + 折弧夹层玻璃雨棚 + 双花坛',
+      });
+    } else {
+      teleports.push(buildWestLibrarySignature(root, westLib, terrain, materials, physics, models));
+    }
   }
 
-  // 2. 西区学生活动中心 (Blender 5.3 Hero GLB: Curved Cream Multi-Wing + Glazed Drum + Dark Pyramidal Roof!)
+  // 2. 西区学生活动中心
   const westAct = findB('west_student_center');
   if (westAct) {
-    teleports.push(buildWestStudentCenter(root, westAct, terrain, materials, physics, models));
+    if (hasV21(westAct)) {
+      const tpZ = westAct.bbox.maxz + 18;
+      teleports.push({
+        id: 'west_student_center_tp',
+        label: '西区学生活动中心',
+        campus: 'west',
+        x: westAct.bbox.cx,
+        y: terrain.heightAt(westAct.bbox.cx, tpZ) + 0.3,
+        z: tpZ,
+        yaw: 0,
+      });
+    } else {
+      teleports.push(buildWestStudentCenter(root, westAct, terrain, materials, physics, models));
+    }
   }
 
-  // 3. 西区严济慈广场（教三南侧干爽广场严济慈铜像 + 高模自行车/电动车/长椅/路灯，严格避让真实 OSM 水池与道路！）
+  // 3. 西区严济慈广场（严济慈铜像 + 高模自行车/电动车/长椅/路灯）
   const t3a = findB('teach3a');
   if (t3a) {
     buildYanjiciPlaza(root, t3a, terrain, materials, physics, models, osmRoads, waterPolys);
   }
 
-  // 4. 西区第二批实景高模：国家同步辐射实验室（环大厅+烟囱）+ 生命科学楼 + 西区食堂群 + 电一/力一楼实景细化
+  // 4. 西区第二批实景高模
   const syncB = findB('skl_synchrotron');
   if (syncB) {
-    teleports.push(buildWestSynchrotron(root, syncB, terrain, materials, physics, models));
+    if (hasV21(syncB)) {
+      const tpZ = syncB.bbox.maxz + 22;
+      teleports.push({
+        id: 'west_synchrotron_tp',
+        label: '国家同步辐射实验室',
+        campus: 'west',
+        x: syncB.bbox.cx,
+        y: terrain.heightAt(syncB.bbox.cx, tpZ) + 0.3,
+        z: tpZ,
+        yaw: 0,
+      });
+    } else {
+      teleports.push(buildWestSynchrotron(root, syncB, terrain, materials, physics, models));
+    }
   }
   const lifeB = findB('west_life_science');
-  if (lifeB) {
+  if (lifeB && !hasV21(lifeB)) {
     buildWestLifeScience(root, lifeB, materials, physics, models);
   }
   for (const cid of ['west_canteen', 'west_student_canteen']) {
     const cb = findB(cid);
-    if (cb) buildWestCanteen(root, cb, materials, physics, models);
+    if (cb && !hasV21(cb)) buildWestCanteen(root, cb, materials, physics, models);
   }
-  buildWestAcademicRefits(root, buildings, materials);
+  if (!v21ReplacedIds || v21ReplacedIds.size === 0) {
+    buildWestAcademicRefits(root, buildings, materials);
+  }
 
-  // 4b. 中区桃李苑食堂 / 学生生活活动中心（Blender高模竖百叶+陶红核心塔+室外大台阶）
+  // 4b. 中区桃李苑食堂 / 学生生活活动中心
   const taoB = findB('mid_student_activity');
   if (taoB) {
-    teleports.push(buildMidTaoliyuan(root, taoB, terrain, materials, physics, models));
+    if (hasV21(taoB)) {
+      const tpZ = taoB.bbox.maxz + 24;
+      teleports.push({
+        id: 'mid_taoliyuan_tp',
+        label: '中区桃李苑食堂',
+        campus: 'mid',
+        x: taoB.bbox.cx,
+        y: terrain.heightAt(taoB.bbox.cx, tpZ) + 0.25,
+        z: tpZ,
+        yaw: 0,
+      });
+    } else {
+      teleports.push(buildMidTaoliyuan(root, taoB, terrain, materials, physics, models));
+    }
   }
 
-  // 5. 中区综合体育中心三件套 (Blender 4-Petal Hypar Gym Roof + 32-Rib Radial Charcoal Dome + Swim Portal!)
+  // 5. 中区综合体育中心三件套
   const trainHall = findB('mid_training_hall');
-  if (trainHall) {
+  if (trainHall && !hasV21(trainHall)) {
     buildMidTrainingHall(root, trainHall, materials, physics, models);
   }
   const swimHall = findB('swim');
-  if (swimHall) {
+  if (swimHall && !hasV21(swimHall)) {
     buildMidSwimHall(root, swimHall, materials, physics, models);
   }
   const gymHall = findB('gym');
   if (gymHall) {
-    buildMidGymWingRoof(root, gymHall, materials, models);
-    // Wide open sunlit plaza cleanly SOUTH of Mid Training Hall, Mid Gym & Mid Swim Hall (ZERO canopy obstruction!)
+    if (!v21Flags?.hasMidGymShell) {
+      buildMidGymWingRoof(root, gymHall, materials, models);
+    }
     const gymTpX = 46.0;
-    const gymTpZ = -52.0;
+    const gymTpZ = -34.0;
     teleports.push({
       id: 'mid_sports_complex',
-      label: '中区综合体育中心（高模曲顶+32肋穹顶）',
+      label: '中区体育中心',
       campus: 'mid',
       x: gymTpX,
       y: terrain.heightAt(gymTpX, gymTpZ) + 0.25,
       z: gymTpZ,
       yaw: 0,
-      note: 'Blender高模：四瓣双曲抛物面陶红体育馆顶 + 32肋深灰放射穹顶训练馆 + 陶红框游泳馆',
+      note: 'V21 实景体育馆红折边顶、训练馆圆顶、游泳馆、二层环台与可步入室内球场',
     });
   }
 
-  // 6. 中区学生公寓 1#-5# Blender 5.3高模双色主楼 + 鹅黄弧拱裙房连翼 + 屋顶太阳能阵列
-  buildMidDormsAndConnectors(root, buildings, terrain, materials, physics, models);
+  // 6. 中区学生公寓 1#-5#（仅在未被 V21 替代时构建）
+  if (!hasV21(findB('dorm_mid'))) {
+    buildMidDormsAndConnectors(root, buildings, terrain, materials, physics, models);
+  }
 
-  // 7. 东区水上报告厅 (Blender 5.3 Hero GLB on white concrete pilotis over water!)
+  // 7. 东区水上报告厅
   const waterHall = findB('east_water_report_hall');
   if (waterHall) {
-    teleports.push(buildWaterReportHall(root, waterHall, terrain, materials, physics, models));
+    if (hasV21(waterHall)) {
+      const tpX = waterHall.bbox.minx - 16;
+      teleports.push({
+        id: 'east_water_report_hall_tp',
+        label: '东区水上报告厅',
+        campus: 'east',
+        x: tpX,
+        y: terrain.heightAt(tpX, waterHall.bbox.cz) + 0.3,
+        z: waterHall.bbox.cz,
+        yaw: -Math.PI * 0.5,
+      });
+    } else {
+      teleports.push(buildWaterReportHall(root, waterHall, terrain, materials, physics, models));
+    }
   }
 
-  // 8. 东区图书馆 & 东区老图书馆 (Blender 5.3 High-Poly Hero GLBs!)
+  // 8. 东区图书馆 & 东区老图书馆
   const eastLib = findB('east_library');
   if (eastLib) {
-    teleports.push(buildEastLibrary(root, eastLib, terrain, materials, physics, models));
+    if (hasV21(eastLib)) {
+      const tpZ = eastLib.bbox.maxz + 18;
+      teleports.push({
+        id: 'east_library_tp',
+        label: '东区图书馆',
+        campus: 'east',
+        x: eastLib.bbox.cx,
+        y: terrain.heightAt(eastLib.bbox.cx, tpZ) + 0.3,
+        z: tpZ,
+        yaw: 0,
+      });
+    } else {
+      teleports.push(buildEastLibrary(root, eastLib, terrain, materials, physics, models));
+    }
   }
   const eastOldLib = findB('east_old_library');
-  if (eastOldLib) {
+  if (eastOldLib && !hasV21(eastOldLib)) {
     buildEastOldLibrary(root, eastOldLib, materials, physics, models);
   }
 
-  // 9. 东区大礼堂 D331 + 校史馆/老行政楼 + 16F 教学行政/管理科学双塔 + 物质科学教研楼B(仅外观) + 东区食堂 + 东区宿舍红瓦坡顶
+  // 9. 东区大礼堂 D331 + 校史馆/老行政楼 + 双塔 + 物质科学B + 东区食堂 + 东区宿舍坡顶
   const eastHall = findB('east_great_hall');
   if (eastHall) {
-    teleports.push(buildEastGreatHall(root, eastHall, terrain, materials, physics, models));
+    if (hasV21(eastHall)) {
+      const tpZ = eastHall.bbox.maxz + 20;
+      teleports.push({
+        id: 'east_great_hall_tp',
+        label: '东区大礼堂',
+        campus: 'east',
+        x: eastHall.bbox.cx,
+        y: terrain.heightAt(eastHall.bbox.cx, tpZ) + 0.3,
+        z: tpZ,
+        yaw: 0,
+      });
+    } else {
+      teleports.push(buildEastGreatHall(root, eastHall, terrain, materials, physics, models));
+    }
   }
   const histB = findB('east_history_museum');
   if (histB) {
-    teleports.push(buildEastHistoryBuilding(root, histB, terrain, materials, physics, models, '校 史 馆'));
+    if (hasV21(histB)) {
+      const tpZ = histB.bbox.maxz + 16;
+      teleports.push({
+        id: 'east_history_museum_tp',
+        label: '东区校史馆',
+        campus: 'east',
+        x: histB.bbox.cx,
+        y: terrain.heightAt(histB.bbox.cx, tpZ) + 0.3,
+        z: tpZ,
+        yaw: 0,
+      });
+    } else {
+      teleports.push(buildEastHistoryBuilding(root, histB, terrain, materials, physics, models, '校 史 馆'));
+    }
   }
   const adm218 = findB('east_admin218');
-  if (adm218) {
+  if (adm218 && !hasV21(adm218)) {
     buildEastHistoryBuilding(root, adm218, terrain, materials, physics, models, '老 行 政 楼');
   }
   for (const tid of ['east_teach_admin', 'east_management_science']) {
     const tb = findB(tid);
-    if (tb) buildEastTower16(root, tb, materials, physics, models);
+    if (tb && !hasV21(tb)) buildEastTower16(root, tb, materials, physics, models);
   }
   const matB = findB('east_material_science_b');
-  if (matB) {
+  if (matB && !hasV21(matB)) {
     buildEastMaterialB(root, matB, buildings, materials, physics, models);
   }
   const eCant = findB('east_canteen');
-  if (eCant) {
+  if (eCant && !hasV21(eCant)) {
     buildEastCanteen(root, eCant, materials, physics, models);
   }
-  buildEastDormPitchedRoofsAndYouth(root, buildings, materials);
+  if (!v21ReplacedIds || v21ReplacedIds.size === 0) {
+    buildEastDormPitchedRoofsAndYouth(root, buildings, materials);
+  }
 
-  // 10. 郭沫若广场 (Granite grid, reflecting pool, tiered steps, sculpted bronze statue & 3 flagpoles)
+  // 10. 郭沫若广场
   const gmr = plazaPolys.find((p) => p.id === 'plaza_guomoruo' || p.name.includes('郭沫若'));
   if (gmr) {
-    teleports.push(buildGuoMoruoPlaza(root, gmr.polygon, terrain, materials, physics, models));
+    if (v21Flags?.hasGuoMoruoPlaza) {
+      const bb = polyBBox(gmr.polygon);
+      const gy = terrain.heightAt(bb.cx, bb.cz);
+      teleports.push({
+        id: 'plaza_guomoruo_tp',
+        label: '东区郭沫若广场',
+        campus: 'east',
+        x: bb.cx,
+        y: gy + 0.35,
+        z: bb.maxz - 6,
+        yaw: 0,
+        note: 'V21 实景郭沫若铜像、邓小平题字石座、踏石镜面水池与三旗杆',
+      });
+    } else {
+      teleports.push(buildGuoMoruoPlaza(root, gmr.polygon, terrain, materials, physics, models));
+    }
   }
 
   return { group: root, teleports };
@@ -306,7 +437,7 @@ function buildWaterReportHall(
     const tpZ = bb.cz - 4;
     return {
       id: 'east_water_report_hall_tp',
-      label: '东区水上报告厅（Blender高模架空玻璃亭）',
+      label: '东区水上报告厅',
       campus: 'east',
       x: tpX,
       y: terrain.heightAt(tpX, tpZ) + 0.25,
@@ -368,7 +499,7 @@ function buildWaterReportHall(
   const tpZ = bb.cz - 4;
   return {
     id: 'east_water_report_hall_tp',
-    label: '东区水上报告厅（纯白架空玻璃亭）',
+    label: '东区水上报告厅',
     campus: 'east',
     x: tpX,
     y: terrain.heightAt(tpX, tpZ) + 0.25,
@@ -408,7 +539,7 @@ function buildEastLibrary(
     const tpZ = bb.maxz + 20;
     return {
       id: 'east_library_tp',
-      label: '东区图书馆（Blender高模+2F室外大台阶）',
+      label: '东区图书馆',
       campus: 'east',
       x: tpX,
       y: terrain.heightAt(tpX, tpZ) + 0.2,
@@ -470,7 +601,7 @@ function buildEastLibrary(
   const tpZ = pz + 18;
   return {
     id: 'east_library_tp',
-    label: '东区图书馆（陶橙白柱+2F室外大台阶）',
+    label: '东区图书馆',
     campus: 'east',
     x: tpX,
     y: terrain.heightAt(tpX, tpZ) + 0.2,
@@ -595,7 +726,7 @@ function buildGuoMoruoPlaza(
   root.add(g);
   return {
     id: 'plaza_guomoruo_tp',
-    label: '东区郭沫若广场（水池+铜像+旗杆）',
+    label: '东区郭沫若广场',
     campus: 'east',
     x: bb.cx,
     y: gy + 0.35,
@@ -657,7 +788,7 @@ function buildWestLibrarySignature(
     const tpZ = bb.cz + 34.5 * sz + 32;
     return {
       id: 'west_library_tower',
-      label: '西区图书馆（Blender高模十字16F主塔+钢拱中庭）',
+      label: '西区图书馆',
       campus: 'west',
       x: bb.cx,
       y: terrain.heightAt(bb.cx, tpZ) + 0.2,
@@ -741,7 +872,7 @@ function buildWestLibrarySignature(
   const tpZ = bb.maxz + 38; // Stepped back cleanly so full 12F arched tower + podium fits in view!
   return {
     id: 'west_library_tower',
-    label: '西区图书馆（红砖拱券玻璃中庭+12F主塔）',
+    label: '西区图书馆',
     campus: 'west',
     x: bb.cx,
     y: terrain.heightAt(bb.cx, tpZ) + 0.2,
@@ -1403,7 +1534,7 @@ function buildWestStudentCenter(
   const tpZ = bb.cz + 6;
   return {
     id: 'west_student_center_tp',
-    label: '西区学生活动中心（Blender高模弧形翼楼）',
+    label: '西区学生活动中心',
     campus: 'west',
     x: tpX,
     y: terrain.heightAt(tpX, tpZ) + 0.25,
@@ -1449,7 +1580,7 @@ function buildEastGreatHall(
   const tpZ = bb.maxz + 28;
   return {
     id: 'east_great_hall_tp',
-    label: '东区大礼堂 D331（Blender高模阶梯高窗顶）',
+    label: '东区大礼堂',
     campus: 'east',
     x: bb.cx,
     y: terrain.heightAt(bb.cx, tpZ) + 0.25,
@@ -1491,7 +1622,7 @@ function buildEastHistoryBuilding(
   const tpZ = bb.maxz + 32;
   return {
     id: `${b.id}_tp`,
-    label: `东区${plaqueText.replace(/\s+/g, '')}（Blender高模红瓦坡顶老建筑）`,
+    label: `东区${plaqueText.replace(/\s+/g, '')}`,
     campus: 'east',
     x: bb.cx,
     y: terrain.heightAt(bb.cx, tpZ) + 0.25,
@@ -1686,7 +1817,7 @@ function buildWestSynchrotron(
   const tpZ = bb.maxz + 36;
   return {
     id: 'west_synchrotron_tp',
-    label: '西区国家同步辐射实验室（Blender高模环大厅）',
+    label: '国家同步辐射实验室',
     campus: 'west',
     x: tpX,
     y: terrain.heightAt(tpX, tpZ) + 0.25,
@@ -1795,7 +1926,7 @@ function buildMidTaoliyuan(
   const tpZ = bb.maxz + 24;
   return {
     id: 'mid_taoliyuan_tp',
-    label: '中区桃李苑食堂（Blender高模竖百叶+红塔）',
+    label: '中区桃李苑食堂',
     campus: 'mid',
     x: bb.cx,
     y: terrain.heightAt(bb.cx, tpZ) + 0.25,

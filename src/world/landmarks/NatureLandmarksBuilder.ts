@@ -27,39 +27,42 @@ export function buildNatureLandmarks(
   physics: PhysicsWorld,
   models?: HighPolyModelMap,
   campusMeta?: CampusMapData['meta'],
+  v21Flags?: { hasPavilions?: boolean; hasWestCafe1958?: boolean },
 ): BuiltNatureLandmarks {
   const group = new THREE.Group();
   group.name = 'ustc-nature-landmarks';
 
-  // 1. Yexi Lake Island High-Poly Octagonal Upturned-Eave Pavilion (也西湖湖心岛·一心亭 at real OSM island center!)
+  // 1. Yexi Lake Island Pavilion (skip duplicate when V21 一心亭 + 一鉴亭 pack is loaded!)
   const [ix, iz] = campusMeta?.yexi_island_center ?? [-316 * K_SCALE, -108 * K_SCALE];
   const iy = terrain.heightAt(ix, iz);
   const pavModel = models?.get('yexi_pavilion');
-  if (pavModel) {
-    // Deep octagonal granite plinth foundation anchoring pavilion cleanly on sloped island terrain (ZERO floating!)
-    const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.65, 5.05, 2.2, 8),
-      materials.getTexturedToon('granitePlaza', 2, 1, 0xd8d2c6),
-    );
-    skirt.position.set(ix, iy - 1.05, iz);
-    skirt.receiveShadow = true;
-    materials.addOutline(skirt, 26, materials.inkSoftColor);
-    group.add(skirt);
+  if (!v21Flags?.hasPavilions) {
+    if (pavModel) {
+      // Deep octagonal granite plinth foundation anchoring pavilion cleanly on sloped island terrain (ZERO floating!)
+      const skirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.65, 5.05, 2.2, 8),
+        materials.getTexturedToon('granitePlaza', 2, 1, 0xd8d2c6),
+      );
+      skirt.position.set(ix, iy - 1.05, iz);
+      skirt.receiveShadow = true;
+      materials.addOutline(skirt, 26, materials.inkSoftColor);
+      group.add(skirt);
 
-    const pav = pavModel.clone(true);
-    pav.position.set(ix, iy - 0.14, iz);
-    group.add(pav);
-    physics.addBoxCollider(ix, iy + 0.25, iz, 3.8, 0.28, 3.8);
-  } else {
-    buildHexPavilion(group, ix, iy, iz, materials, physics);
+      const pav = pavModel.clone(true);
+      pav.position.set(ix, iy - 0.14, iz);
+      group.add(pav);
+      physics.addBoxCollider(ix, iy + 0.25, iz, 3.8, 0.28, 3.8);
+    } else {
+      buildHexPavilion(group, ix, iy, iz, materials, physics);
+    }
   }
 
-  // 1b. Yexi Lake SE Shore Wisteria Pergola (紫藤长廊) + SW Shore Tensile Membrane Stage (白色张拉膜舞台篷)
+  // 1b. Yexi Lake SE Shore Wisteria Pergola (skipped when V21 West 1958 Cafe wisteria pergola is active!) + SW Stage
   const isClearShore = (x: number, z: number) =>
     !waterPolys.some((w) => polyContains(w.polygon, x, z)) &&
     !buildings.some((b) => polyContains(b.polygon, x, z));
   const pergolaModel = models?.get('yexi_pergola');
-  if (pergolaModel) {
+  if (pergolaModel && !v21Flags?.hasWestCafe1958) {
     const px = ix + 64;
     const pz = iz + 32;
     if (isClearShore(px, pz)) {

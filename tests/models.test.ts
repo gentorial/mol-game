@@ -8,8 +8,8 @@ describe('Blender 5.3 High-Poly GLB & Source Blend Asset Pipeline', () => {
   const blendRoot = path.resolve(process.cwd(), 'assets_blender', 'blend');
   const entries = Object.entries(HIGH_POLY_MODEL_URLS);
 
-  it('registers all 54 high-poly Blender prop, entity, interior & hero landmark GLBs', () => {
-    expect(entries.length).toBe(54);
+  it('registers all 76 high-poly Blender prop, entity, interior, landmark & V21 campus GLBs', () => {
+    expect(entries.length).toBe(76);
   });
 
   it('verifies every GLB exists, has valid glTF 2.0 binary magic header, and non-trivial geometry', () => {

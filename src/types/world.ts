@@ -231,6 +231,34 @@ export interface FacadeRefEntry {
 
 export type FacadeRefMap = Record<string, FacadeRefEntry>;
 
+export interface V21NodeManifest {
+  nodeName: string;
+  v21Name?: string;
+  kind: 'landmark' | 'gate' | 'plaza' | 'pavilion' | 'building' | 'enterable_shell' | 'sign';
+  molId: string | null;
+  v21_center: [number, number];
+  v21_z0: number;
+  mol_xz: [number, number];
+  size: [number, number, number];
+  faces: number;
+}
+
+export interface V21PackManifest {
+  id: string;
+  url: string;
+  glb_kb: number;
+  faces: number;
+  nodes: V21NodeManifest[];
+}
+
+export interface V21ManifestData {
+  version: string;
+  affine: { ax: number; bx: number; az: number; bz: number };
+  packs: Record<string, V21PackManifest>;
+  replaced_mol_ids: string[];
+  enterable_shells: Record<string, string[]>;
+}
+
 export interface TeleportLocation {
   id: string;
   label: string;
@@ -273,6 +301,9 @@ export interface ActiveBuffsHud {
   bioSlowSec: number;
   mathAxisActive: boolean;
   laCubeActive: boolean;
+  catOvercharge: number;
+  novelReading: boolean;
+  novelEfficiencyPct: number;
 }
 
 export type ScreenPhase = 'title' | 'playing' | 'level_clear' | 'semester_victory' | 'failed';

@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_MAX_STAMINA,
+  CAT_OVERCHARGE_STAMINA,
   GPA_VALUES,
+  NOVEL_MOVE_SPEED_MULT,
   SUBJECTS,
   advanceSubjectProgress,
+  calcBiologyEvolution,
+  calcChemistryEvolution,
+  calcElectromagnetismEvolution,
   calcLearningMultiplier,
+  calcLinearAlgebraEvolution,
+  calcMathEvolution,
+  calcMechanicsEvolution,
+  calcMechanicsKineticDamage,
+  calcNaturalStaminaRegen,
+  calcNovelRecovery,
+  calcProgrammingEvolution,
   calcSkillEfficiency,
   calcWeightedGpa,
   dropSubjectGpa,
@@ -16,6 +29,12 @@ import {
   computeFlankerBehindPoint,
   computeSquadVFormationOffsets,
 } from '@/gameplay/MembraneSquadSystem';
+import {
+  MEMBRANE_ARCHETYPES,
+  ROAMING_ARCHETYPE_POOL,
+  WILD_SPAWN_CONFIG,
+  pickWildArchetypeForSpot,
+} from '@/gameplay/MembranePrototype';
 
 describe('USTC Gameplay Rules & Discrete GPA Engine', () => {
   it('snaps strictly to the 12 discrete USTC GPA values', () => {
@@ -118,5 +137,107 @@ describe('USTC Gameplay Rules & Discrete GPA Engine', () => {
     expect(behind.dirZ).toBeCloseTo(1, 4);
     expect(behind.x).toBeCloseTo(0, 4);
     expect(behind.z).toBeCloseTo(-4.6, 4);
+  });
+
+  it('overcharges campus cats to 200 stamina and applies slower regen + diminishing returns to 《小说》', () => {
+    expect(BASE_MAX_STAMINA).toBe(100);
+    expect(CAT_OVERCHARGE_STAMINA).toBe(200);
+    expect(NOVEL_MOVE_SPEED_MULT).toBeLessThan(0.7);
+
+    const freshLowGpa = calcNovelRecovery(1.5, 0);
+    const fatigued1 = calcNovelRecovery(1.5, 1);
+    const fatigued4 = calcNovelRecovery(1.5, 4);
+    const highGpa = calcNovelRecovery(4.0, 0);
+
+    expect(freshLowGpa.efficiencyPct).toBe(100);
+    expect(fatigued1.burst).toBeLessThan(freshLowGpa.burst);
+    expect(fatigued4.burst).toBeLessThanOrEqual(fatigued1.burst);
+    expect(fatigued4.efficiencyPct).toBeLessThan(40);
+    expect(highGpa.burst).toBeLessThan(freshLowGpa.burst);
+
+    const movingRegen = calcNaturalStaminaRegen(50, true, false, 2.0, 0);
+    const standingRegen = calcNaturalStaminaRegen(50, false, false, 2.0, 0);
+    const lowStaminaRegen = calcNaturalStaminaRegen(10, true, false, 2.0, 0);
+    const novelRegen = calcNaturalStaminaRegen(50, true, true, 2.0, 0);
+    const novelFatiguedRegen = calcNaturalStaminaRegen(50, true, true, 2.0, 4);
+
+    expect(standingRegen).toBeCloseTo(movingRegen * 2, 3);
+    expect(lowStaminaRegen).toBeCloseTo(movingRegen * 0.5, 3);
+    expect(novelRegen).toBeGreaterThan(movingRegen);
+    expect(novelFatiguedRegen).toBeLessThan(novelRegen);
+  });
+
+  it('defines 10 distinct roaming USTC membrane archetypes with differentiated stats', () => {
+    expect(ROAMING_ARCHETYPE_POOL).toHaveLength(10);
+    const uniqueLabels = new Set(ROAMING_ARCHETYPE_POOL.map((id) => MEMBRANE_ARCHETYPES[id].label));
+    expect(uniqueLabels.size).toBe(10);
+    expect(MEMBRANE_ARCHETYPES.tank.hpMult).toBeGreaterThan(2.0);
+    expect(MEMBRANE_ARCHETYPES.sprinter.speedMult).toBeGreaterThan(1.5);
+    expect(MEMBRANE_ARCHETYPES.mini.scaleMult).toBeLessThan(0.7);
+  });
+
+  it('evolves all 7 combat textbooks meaningfully with GPA including true Mechanics kinetic energy', () => {
+    // 1. Mechanics: higher GPA -> heavier, larger, faster blocks + nonlinear kinetic energy damage
+    const mechLow = calcMechanicsEvolution(1.3);
+    const mechMid = calcMechanicsEvolution(3.0);
+    const mechMax = calcMechanicsEvolution(4.3);
+    expect(mechMax.mass).toBeGreaterThan(mechLow.mass * 2.2);
+    expect(mechMax.launchSpeed).toBeGreaterThan(mechLow.launchSpeed * 1.8);
+    expect(mechLow.armorBreak).toBe(false);
+    expect(mechMid.armorBreak).toBe(true);
+    expect(mechMax.pierceCount).toBeGreaterThanOrEqual(2);
+    const dmgLow = calcMechanicsKineticDamage(mechLow.mass, mechLow.launchSpeed);
+    const dmgMax = calcMechanicsKineticDamage(mechMax.mass, mechMax.launchSpeed);
+    expect(dmgMax).toBeGreaterThan(dmgLow * 3.0);
+
+    // 2. Math Analysis: evolves 1 -> 2 -> 3 shards & faster 3.7 axis shrink
+    expect(calcMathEvolution(1.5).projectileCount).toBe(1);
+    expect(calcMathEvolution(2.7).projectileCount).toBe(2);
+    expect(calcMathEvolution(3.7).projectileCount).toBe(3);
+    expect(calcMathEvolution(4.3).axisShrinkRate).toBeGreaterThan(calcMathEvolution(3.7).axisShrinkRate);
+
+    // 3. Linear Algebra: capture radius grows strictly with cube + >=3.0 spatial pull
+    const laLow = calcLinearAlgebraEvolution(1.5);
+    const laHigh = calcLinearAlgebraEvolution(4.0);
+    expect(laHigh.captureRadius).toBeGreaterThan(laLow.captureRadius * 1.3);
+    expect(laLow.pullStrength).toBe(0);
+    expect(laHigh.pullStrength).toBeGreaterThan(4.0);
+
+    // 4. Electromagnetism: glide faster, drains less, stronger anti-air shock field
+    const emLow = calcElectromagnetismEvolution(1.3);
+    const emMax = calcElectromagnetismEvolution(4.3);
+    expect(emMax.sprintSpeed).toBeGreaterThan(emLow.sprintSpeed * 1.3);
+    expect(emMax.levitateDrain).toBeLessThan(emLow.levitateDrain * 0.6);
+    expect(emMax.fieldShockDps).toBeGreaterThan(calcElectromagnetismEvolution(3.7).fieldShockDps);
+
+    // 5. Chemistry: wider/longer cone + >=3.0 detonation & deep freeze
+    const chLow = calcChemistryEvolution(1.5);
+    const chHigh = calcChemistryEvolution(3.7);
+    expect(chHigh.range).toBeGreaterThan(chLow.range * 1.3);
+    expect(chLow.canDetonate).toBe(false);
+    expect(chHigh.canDetonate).toBe(true);
+    expect(chHigh.canDeepFreeze).toBe(true);
+
+    // 6. Programming: cheaper block, longer duration, stronger counter-pulse
+    const csLow = calcProgrammingEvolution(1.3);
+    const csMax = calcProgrammingEvolution(4.3);
+    expect(csMax.blockCost).toBeLessThan(csLow.blockCost * 0.6);
+    expect(csMax.counterDamage).toBeGreaterThan(csLow.counterDamage * 1.8);
+
+    // 7. Biology: GPA-scaled DoT & >=3.0 corpse rupture
+    const bioLow = calcBiologyEvolution(1.3);
+    const bioMax = calcBiologyEvolution(4.3);
+    expect(bioMax.dotDps).toBeGreaterThan(bioLow.dotDps * 1.9);
+    expect(bioLow.canCorpseRupture).toBe(false);
+    expect(bioMax.canCorpseRupture).toBe(true);
+  });
+
+  it('uses ecological biome-aware wild spawning config with safe spawn/despawn ring radii', () => {
+    expect(WILD_SPAWN_CONFIG.targetActive).toBeGreaterThanOrEqual(24);
+    expect(WILD_SPAWN_CONFIG.minRadius).toBeGreaterThanOrEqual(20);
+    expect(WILD_SPAWN_CONFIG.despawnActiveRadius).toBeGreaterThan(WILD_SPAWN_CONFIG.maxRadius);
+    // East athletic track biome biases toward sprinter/bouncer/cheerleader/tank
+    const trackRoll = pickWildArchetypeForSpot(410, 50, [], () => 0.5);
+    expect(['sprinter', 'bouncer', 'cheerleader', 'tank']).toContain(trackRoll);
   });
 });

@@ -61,6 +61,7 @@ export function buildCampusFacadeDetails(
   facadeRefs: FacadeRefMap,
   terrain: TerrainSystem,
   materials: ToonMaterials,
+  v21ReplacedIds?: Set<string>,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'batched-anime-facades';
@@ -110,8 +111,10 @@ export function buildCampusFacadeDetails(
       b.hasInterior ||
       SIGNATURE_CUSTOM_IDS.has(b.id) ||
       SIGNATURE_CUSTOM_IDS.has(b.mapId) ||
+      v21ReplacedIds?.has(b.id) ||
+      v21ReplacedIds?.has(b.mapId) ||
       isInstancedEastDormHero(b)
-    ) continue; // Interior, signature & instanced Blender hero buildings own custom facades
+    ) continue; // Interior, signature, V21 & instanced Blender hero buildings own custom facades
     if (b.polygon.length < 3 || b.height < 3.0) continue;
 
     const ref = facadeRefs[b.id] ?? facadeRefs[b.mapId];
