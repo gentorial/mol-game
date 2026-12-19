@@ -198,13 +198,6 @@ describe('Building Interior & Corridor Connectivity Topology', () => {
     }
   });
 
-  it('verifies Yexi Lake 九曲桥 connects east shoreline smoothly to real OSM 一心亭 island', () => {
-    const [ix, iz] = campusMap.meta?.yexi_island_center ?? [-665.4, -279.8];
-    const endPoint: Point2 = [ix + 6.2, iz + 0.8];
-    const distToPavilion = Math.hypot(endPoint[0] - ix, endPoint[1] - iz);
-    expect(distToPavilion).toBeLessThan(8.0);
-  });
-
   it('verifies 100% of East/Mid/West buildings generate solid +Y upward-facing roof caps (ZERO hollow buildings)', () => {
     const missing: string[] = [];
     for (const b of emwBuildings) {

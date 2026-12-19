@@ -713,6 +713,7 @@ function buildCampusMicroEnvironment(
 
   const plazaAnchors: Array<[number, number]> = [];
   for (const b of [wLib, gym, eLib, t2, t5]) {
+    if (b === wLib && models.has('v21_west_library_plaza')) continue;
     if (!b) continue;
     for (const cand of [
       [b.center.x - 14, b.bbox.maxz + 12] as [number, number],

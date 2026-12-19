@@ -600,7 +600,8 @@ export class BlueprintBuilder {
     const daisW = alongX ? 1.55 : Math.min(spanW - 1.4, 5.0);
     const daisD = alongX ? Math.min(spanW - 1.4, 5.0) : 1.55;
     const [daisX, daisZ] = toWorldXZ(1.05, 0);
-    if (!isNearDoor(daisX, daisZ, 1.8) && polyContains(poly, daisX, daisZ)) {
+    const hasDais = !isNearDoor(daisX, daisZ, 1.8) && polyContains(poly, daisX, daisZ);
+    if (hasDais) {
       const dais = new THREE.Mesh(
         new THREE.BoxGeometry(daisW, 0.14, daisD),
         this.materials.getToon(0xd7c4a5),
@@ -664,10 +665,10 @@ export class BlueprintBuilder {
     const [podX, podZ] = toWorldXZ(1.42, 0);
     if (!isNearDoor(podX, podZ, 1.8) && polyContains(poly, podX, podZ)) {
       const pod = new THREE.Mesh(podGeo, this.materials.getToon(ANIME_PALETTE.dormWood));
-      pod.position.set(podX, floorY + 0.14 + 0.51, podZ);
+      pod.position.set(podX, floorY + (hasDais ? 0.14 : 0) + 0.51, podZ);
       this.materials.addOutline(pod, 25);
       this.group.add(pod);
-      this.physics.addBoxCollider(podX, floorY + 0.65, podZ, (alongX ? 0.68 : 1.38) * 0.5, 0.51, (alongX ? 1.38 : 0.68) * 0.5);
+      this.physics.addBoxCollider(podX, pod.position.y, podZ, (alongX ? 0.68 : 1.38) * 0.5, 0.51, (alongX ? 1.38 : 0.68) * 0.5);
     }
 
     // Hanging ceiling projector + Blender grille LED ceiling lights!
@@ -702,25 +703,24 @@ export class BlueprintBuilder {
     const deskRotY = alongX ? (frontAtMin ? Math.PI * 0.5 : -Math.PI * 0.5) : frontAtMin ? 0 : Math.PI;
 
     for (let r = 0; r < rows; r++) {
-      const tierRise = isTieredHall && r >= 1 ? Math.min(0.28, r * 0.07) : 0;
       const u = 2.75 + r * 1.48;
       const [rowCx, rowCz] = toWorldXZ(u, 0);
 
-      // Only add low step platform if completely clear of the doorway & cleanly inside room with side aisles!
-      if (tierRise > 0.01 && !isNearDoor(rowCx, rowCz, 3.0)) {
+      // Desks can still fit on either side when the doorway rules out the platform.
+      const hasTier = isTieredHall && r > 0 && !isNearDoor(rowCx, rowCz, 3.0) && polyContains(poly, rowCx, rowCz);
+      const tierRise = hasTier ? Math.min(0.28, r * 0.07) : 0;
+      if (hasTier) {
         const tierW = alongX ? 1.28 : Math.max(1.8, spanW - 2.6);
         const tierD = alongX ? Math.max(1.8, spanW - 2.6) : 1.28;
-        if (polyContains(poly, rowCx, rowCz)) {
-          const tier = new THREE.Mesh(
-            new THREE.BoxGeometry(tierW, tierRise, tierD),
-            this.materials.getToon(0xdcd5c9),
-          );
-          tier.position.set(rowCx, floorY + tierRise * 0.5, rowCz);
-          tier.receiveShadow = true;
-          this.materials.addOutline(tier, 28, this.materials.inkSoftColor);
-          this.group.add(tier);
-          this.physics.addBoxCollider(rowCx, floorY + tierRise * 0.5, rowCz, tierW * 0.5, tierRise * 0.5, tierD * 0.5);
-        }
+        const tier = new THREE.Mesh(
+          new THREE.BoxGeometry(tierW, tierRise, tierD),
+          this.materials.getToon(0xdcd5c9),
+        );
+        tier.position.set(rowCx, floorY + tierRise * 0.5, rowCz);
+        tier.receiveShadow = true;
+        this.materials.addOutline(tier, 28, this.materials.inkSoftColor);
+        this.group.add(tier);
+        this.physics.addBoxCollider(rowCx, tier.position.y, rowCz, tierW * 0.5, tierRise * 0.5, tierD * 0.5);
       }
 
       const deskModel = this.models?.get('classroom_desk_chair');
@@ -798,16 +798,18 @@ export class BlueprintBuilder {
         this.physics.addBoxCollider(bx, floorY + 0.38, bz, bedW * 0.5, 0.38, bedL * 0.45);
       }
 
-      // If this is the player's desk, place colorful physical textbooks + backpack on the desk!
       if (isPlayerRoom && i === 0) {
+        // StudyDesk in build_props_kit.py is 45 mm thick and centred at 0.76 m.
+        // Keep both stacks inside the usable area between the hutch and the chair.
+        const deskTop = floorY + (loftModel ? 0.76 + 0.045 / 2 : 0.76);
         const bookColors = [0x4f7fc9, 0x6a5acd, 0xc56b3f, 0x3f8fc5, 0x4fae7a, 0x5a6f9e, 0x67a353, 0xc98f4f];
+        const bkGeo = new THREE.BoxGeometry(0.24, 0.045, 0.17);
         for (let b = 0; b < bookColors.length; b++) {
-          const bkGeo = new THREE.BoxGeometry(0.24, 0.045, 0.17);
           const bk = new THREE.Mesh(bkGeo, this.materials.getToon(bookColors[b]));
           bk.position.set(
-            bx - 0.15 + (b % 2) * 0.3,
-            floorY + 0.785 + Math.floor(b / 2) * 0.048,
-            bz - 0.35 + (b % 4) * 0.19,
+            bx + 0.12 * (bedW / 0.94),
+            deskTop + (Math.floor(b / 2) + 0.5) * bkGeo.parameters.height,
+            bz + (b % 2 === 0 ? 0.06 : 0.45) * (bedL / 1.94),
           );
           this.materials.addOutline(bk, 25);
           this.group.add(bk);
@@ -815,7 +817,7 @@ export class BlueprintBuilder {
         // Physical backpack next to desk
         const bagGeo = new THREE.BoxGeometry(0.36, 0.44, 0.22);
         const bag = new THREE.Mesh(bagGeo, this.materials.getToon(0x5288d4));
-        bag.position.set(bx + 0.65, floorY + 0.22, bz);
+        bag.position.set(bx + 0.65, floorY + 0.22, bz - 0.03);
         this.materials.addOutline(bag, 25);
         this.group.add(bag);
       }

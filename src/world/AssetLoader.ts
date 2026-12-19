@@ -134,6 +134,7 @@ export async function loadCampusAssets(
   const modelLoader = new ModelLoader(materials);
   const resolvedModels: Record<string, string> = {};
   for (const [k, u] of Object.entries(HIGH_POLY_MODEL_URLS)) {
+    if (k === 'v21_shell_teach3' || k === 'v21_shell_teach5') continue;
     resolvedModels[k] = assetUrl(u);
   }
   const [campusMap, osmRoads, floorplans, teach3Plans, blueRoads, eastAxes, westGrade, facadeRefs, v21Manifest, models] =

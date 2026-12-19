@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type {
   BBox2D,
   BuildingInstance,
+  Point2,
   TeleportLocation,
   V21ManifestData,
   V21NodeManifest,
@@ -10,6 +11,8 @@ import type { HighPolyModelMap } from '@/world/AssetLoader';
 import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { batchStaticGroup } from '@/render/StaticBatcher';
+import type { ToonMaterials } from '@/render/ToonMaterials';
+import { BlueprintBuilder } from '@/world/BlueprintBuilder';
 
 export interface EnterableBuildingTarget {
   key: string;
@@ -68,6 +71,35 @@ function sampleFootprintY(
   return samples.reduce((a, b) => a + b, 0) / samples.length;
 }
 
+// Match the rotated hexagon of yexi_pavilion_v21. Its six corners span almost
+// a metre of relief on the island, so a centre-height offset leaves a gap.
+function seatYexiPavilion(
+  group: THREE.Group, x: number, z: number, terrain: TerrainSystem, materials: ToonMaterials, physics: PhysicsWorld,
+): number {
+  const corners: Point2[] = [
+    [2.278, 3.376], [4.063, -0.285], [1.785, -3.661],
+    [-2.278, -3.376], [-4.063, 0.285], [-1.785, 3.661],
+  ];
+  const ground = corners.map(([dx, dz]) => terrain.heightAt(x + dx, z + dz));
+  const floor = Math.max(...ground) + 0.06;
+  const base = new BlueprintBuilder('yexi-pavilion-base', materials, physics);
+  // Inset the supporting stonework just inside the original stone fascia.
+  const footprint: Point2[] = corners.map(([dx, dz]) => [x + dx * 0.995, z + dz * 0.995]);
+  base.addPolySlab(footprint, floor - 0.01, floor - Math.min(...ground) + 0.2, 0xbcb6ad);
+
+  // The open southern bay faces the path from the bridge.
+  const dx = (corners[0][0] + corners[5][0]) / 2;
+  const dz = (corners[0][1] + corners[5][1]) / 2;
+  const len = Math.hypot(dx, dz);
+  const nx = dx / len;
+  const nz = dz / len;
+  const landing = terrain.heightAt(x + dx + nx * 1.4, z + dz + nz * 1.4);
+  base.addEntranceSteps(x + dx - nx * 0.13, z + dz - nz * 0.13, nx, nz, Math.atan2(nx, nz),
+    1.05, floor - 0.18, floor - landing - 0.18);
+  group.add(base.group);
+  return floor - 0.355;
+}
+
 /**
  * Compute shortest 2D Euclidean distance from point (px, pz) to an axis-aligned BBox2D (0 when inside).
  */
@@ -95,6 +127,116 @@ function findPackNode(packScene: THREE.Group, nodeName: string): THREE.Object3D 
   return null;
 }
 
+// CampusGatesBuilder owns the two north gates, TerrainSystem owns the
+// hilltop student exchange centre. Match source IDs because nearby CMAB
+// buildings may share a fallback map ID with a gate.
+const CUSTOM_OSM_IDS = new Set(['1135310350', '259958053', '1135842423']);
+
+// Use the loaded mesh for open sheds and mismatched footprints. On the
+// library, keep the large structural faces and build the low steps separately.
+function addArchitectureCollider(obj: THREE.Object3D, physics: PhysicsWorld, structuralOnly = false): boolean {
+  obj.updateWorldMatrix(true, true);
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  const tri = new THREE.Triangle();
+  const point = new THREE.Vector3();
+  obj.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return;
+    const { index, attributes } = m.geometry;
+    const pos = attributes.position;
+    if (!pos) return;
+    const remap = new Map<number, number>();
+    for (let i = 0; i < (index?.count ?? pos.count); i += 3) {
+      const a = index ? index.getX(i) : i;
+      const b = index ? index.getX(i + 1) : i + 1;
+      const c = index ? index.getX(i + 2) : i + 2;
+      if (structuralOnly) {
+        tri.setFromAttributeAndIndices(pos, a, b, c);
+        const area = tri.getArea();
+        if (area < 0.4) continue;
+        const top = Math.max(tri.a.y, tri.b.y, tri.c.y);
+        // The two ramps rise 0.60 m across 7.26 m. Keep their four large
+        // sloping faces even though they sit below the entrance detail cutoff.
+        const ramp = area >= 8 && top - Math.min(tri.a.y, tri.b.y, tri.c.y) >= 0.2;
+        if (top < 1.1 && !ramp) continue;
+      }
+      for (const v of [a, b, c]) {
+        let offset = remap.get(v);
+        if (offset === undefined) {
+          offset = vertices.length / 3;
+          remap.set(v, offset);
+          point.fromBufferAttribute(pos, v).applyMatrix4(m.matrixWorld);
+          vertices.push(point.x, point.y, point.z);
+        }
+        indices.push(offset);
+      }
+    }
+  });
+  return indices.length > 0 && !!physics.addTrimeshCollider(new Float32Array(vertices), new Uint32Array(indices));
+}
+
+// The entrance axis sits 15 m west of the tower centre. Use the V19
+// architectural coordinates so including the forecourt cannot shift the steps.
+function seatWestLibrary(node: V21NodeManifest, terrain: TerrainSystem, physics: PhysicsWorld): number {
+  const x = node.mol_xz[0] - node.v21_center[0] - 476.085;
+  const z = node.mol_xz[1] + node.v21_center[1] - 218.23;
+  const y = terrain.heightAt(x, z) + 0.02 - 0.162;
+  const box = (dx: number, dz: number, w: number, d: number, top: number) =>
+    physics.addBoxCollider(x + dx, y + top / 2, z + dz, w / 2, top / 2, d / 2, -0.02);
+  box(-2.49, 8.15, 29.95, 23.02, 0.162);
+  box(0, 0, 9.12, 5.74, 0.762);
+  for (let i = 0; i < 4; i++) {
+    box(-0.076 + i * 0.007, 3.834 - i * 0.35, 6.98, 0.352, 0.312 + i * 0.15);
+  }
+  // Plinths beside the steps, red stone planters and glass entrance wall.
+  for (const side of [-1, 1]) {
+    box(side * 4.014 - 0.069, 3.473 + side * 0.080, 1.085, 1.27, 1.007);
+  }
+  box(-8.607, 10.302, 8.4, 9.7, 0.536);
+  box(8.19, 10.638, 8.4, 9.7, 0.536);
+  box(0.075, -3.89, 10.4, 2, 14.8);
+  return y;
+}
+
+// Preserve the ground-level passage between the two flights. All stair
+// coordinates are relative to the centre of the upper landing in the GLB.
+function seatEastLibrary(x: number, z: number, terrain: TerrainSystem, physics: PhysicsWorld): number {
+  const y = terrain.heightAt(x, z + 22.5) - 0.02;
+  const yaw = 0.06;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const box = (u: number, v: number, w: number, d: number, top: number, bottom = 0) =>
+    physics.addBoxCollider(x + 0.371 + u * c + v * s, y + (top + bottom) / 2,
+      z + 14.677 - u * s + v * c, w / 2, (top - bottom) / 2, d / 2, yaw);
+  box(0, 0, 13.78, 2.7, 3.23, 2.77);
+  box(0, -1.87, 13.78, 1, 10.56);
+  for (const side of [-1, 1]) {
+    box(side * 7.28, -0.1, 0.86, 1.65, 10.56);
+    for (let i = 0; i < 19; i++) {
+      const v = 7.60 - 0.345 * i;
+      const top = 0.16 + 0.168 * i;
+      box(side * 4.42, v, 4.21, 0.38, top);
+      box(side * 2.45, v, 0.65, 0.38, top + 1.1);
+      box(side * 6.48, v, 0.65, 0.38, top + 1.1);
+    }
+  }
+  return y;
+}
+
+// The centre courtyard is open above the podium. Match the three upper wings
+// independently instead of filling the void up to the highest roof.
+function addMedicalCentre(physics: PhysicsWorld, x: number, y: number, z: number): void {
+  const box = (dx: number, dz: number, w: number, d: number, bottom: number, top: number) =>
+    physics.addBoxCollider(x + dx, y + (top + bottom) / 2, z + dz, w / 2, (top - bottom) / 2, d / 2, Math.PI / 180);
+  box(0.072, 0.708, 151.2, 66, 0, 10.323);
+  box(0.447, -18.781, 144, 23, 10.323, 50.323);
+  box(0.447, -18.781, 5.1, 3.85, 50.323, 52.648);
+  for (const dx of [-61.553, 61.447]) {
+    box(dx, 11.219, 23, 41, 10.323, 50.323);
+    box(dx, 11.219, 3.85, 5.1, 50.323, 52.648);
+  }
+}
+
 const STATIC_HERO_PACKS = [
   'v21_east_grandstand',
   'v21_west_cafe1958',
@@ -117,8 +259,7 @@ const CAMPUS_BUILDING_PACKS = [
 const ENTERABLE_SHELL_PACK_TO_KEY: Array<{ packId: string; targetKey: string; shellNode?: string; alwaysNode?: string }> = [
   { packId: 'v21_shell_teach1', targetKey: 'teach1' },
   { packId: 'v21_shell_teach2', targetKey: 'teach2' },
-  { packId: 'v21_shell_teach3', targetKey: 'teach3' },
-  { packId: 'v21_shell_teach5', targetKey: 'teach5' },
+  // Teach 3 and 5 keep their walkable facades even at a distance.
   { packId: 'v21_shell_mid_dorm6', targetKey: 'mid_dorm6' },
   { packId: 'v21_shell_mid_gym', targetKey: 'gym' },
   { packId: 'v21_shell_mid_art', targetKey: 'art' },
@@ -130,15 +271,7 @@ const ENTERABLE_SHELL_PACK_TO_KEY: Array<{ packId: string; targetKey: string; sh
   },
 ];
 
-/**
- * Assembles ALL 22 USTC V21 Real-Architecture Blender GLB packs into mol-game:
- *  - ~245 individual West/Mid/East campus buildings snapped per-building to mol-game terrain
- *  - 10 bespoke V7-V21 hero landmarks (East Grandstand, West 1958 Cafe, West Bus Station,
- *    East Main Gate + 40th Anniv Monument, Mid West Gate, West East Gate, Guo Moruo Plaza + Bronze Statue,
- *    Yexi Pavilion + Bridge + Yijian Pavilion, West Library + South Plaza, Mid Sports Complex)
- *  - ALL 8 Enterable-Interior buildings' real-USTC V21 exterior shells with smooth proximity/interior switching
- *    so players see authentic V21 architecture from outside and walk seamlessly into full interiors!
- */
+/** Place loaded V21 buildings, landmarks and compatible exterior shells. */
 export function buildV21CampusAssets(
   buildings: BuildingInstance[],
   terrain: TerrainSystem,
@@ -146,6 +279,7 @@ export function buildV21CampusAssets(
   models: HighPolyModelMap,
   manifest: V21ManifestData | null | undefined,
   enterableTargets: Map<string, EnterableBuildingTarget>,
+  materials: ToonMaterials,
 ): BuiltV21Campus {
   const root = new THREE.Group();
   root.name = 'ustc-v21-real-campus';
@@ -181,8 +315,18 @@ export function buildV21CampusAssets(
     };
   }
 
-  for (const rid of manifest.replaced_mol_ids ?? []) {
-    replacedIds.add(rid);
+  // The manifest also lists obsolete overlapping map footprints. Only hide
+  // them when the pack containing their replacement actually loaded.
+  const overlapOwners: Record<string, string> = {
+    east_osm_265032063_58: 'v21_east_buildings',
+    mid_ov_94: 'v21_mid_buildings',
+    west_ov_287: 'v21_west_buildings',
+    swim: 'v21_mid_sports_complex',
+  };
+  const replacementIds = new Set(manifest.replaced_mol_ids);
+  for (const id of replacementIds) {
+    const owner = overlapOwners[id];
+    if (owner && models.has(owner) && manifest.packs[owner]) replacedIds.add(id);
   }
 
   const buildingById = new Map<string, BuildingInstance>();
@@ -212,40 +356,55 @@ export function buildV21CampusAssets(
       yOffset = -0.06;
     } else if (node.kind === 'pavilion') {
       seatMode = 'center';
-      yOffset = node.nodeName === 'yexi_bridge_v21' ? 0.08 : -0.14;
+      yOffset = -0.14;
     } else if (packId === 'v21_mid_sports_complex' || packId === 'v21_west_cafe1958') {
       seatMode = 'avg';
       yOffset = -0.35;
     }
 
     const gy = sampleFootprintY(terrain, mx, mz, w, d, seatMode);
-    obj.position.set(mx, gy + yOffset, mz);
     const targetChunk = mx < -250 ? westStatic : mx > 310 ? eastStatic : midStatic;
+    let baseY = gy + yOffset;
+    if (node.nodeName === 'yexi_pavilion_v21') {
+      baseY = seatYexiPavilion(targetChunk, mx, mz, terrain, materials, physics);
+    } else if (packId === 'v21_west_library_plaza') {
+      baseY = seatWestLibrary(node, terrain, physics);
+    } else if (node.molId === 'east_library') {
+      baseY = seatEastLibrary(mx, mz, terrain, physics);
+    } else if (node.molId === 'east_osm_1135725449_318') {
+      // Observatory shares the physics building's foundation, not the terrain below it.
+      const parent = manifest.packs[packId].nodes.find((n) => n.molId === 'east_osm_1135310341_252');
+      if (!parent) return;
+      const [px, pz] = parent.mol_xz;
+      const [pw, , pd] = parent.size;
+      baseY = sampleFootprintY(terrain, px, pz, pw, pd, 'min') - 0.22 + node.v21_z0 - parent.v21_z0;
+    }
+    obj.position.set(mx, baseY, mz);
     targetChunk.add(obj);
+    if (node.molId && replacementIds.has(node.molId)) replacedIds.add(node.molId);
 
     if (addCollider && w > 1.5 && d > 1.5 && h > 1.2) {
-      // Never block open roadways, bridges, plazas, or gate passages
-      const matched = node.molId ? buildingById.get(node.molId) : undefined;
-      if (matched) {
-        const bb = matched.bbox;
-        physics.addBoxCollider(
-          bb.cx,
-          gy + Math.max(h, matched.height) * 0.5,
-          bb.cz,
-          Math.max(1.2, bb.w * 0.46),
-          Math.max(2.0, Math.max(h, matched.height) * 0.5),
-          Math.max(1.2, bb.d * 0.46),
-        );
-      } else {
-        physics.addBoxCollider(
-          mx,
-          gy + h * 0.5,
-          mz,
-          Math.max(1.2, w * 0.45),
-          Math.max(2.0, h * 0.5),
-          Math.max(1.2, d * 0.45),
-        );
+      if (node.molId === 'west_osm_1135310331_246') {
+        addMedicalCentre(physics, mx, baseY, mz);
+        return;
       }
+      if (packId === 'v21_west_library_plaza' && addArchitectureCollider(obj, physics, true)) return;
+
+      // Some old map IDs refer to a neighbouring building or to an entire
+      // compound. Do not place a solid box outside the rendered structure.
+      let bb = node.molId ? buildingById.get(node.molId)?.bbox : undefined;
+      if (node.molId === 'east_osm_1135725449_318') {
+        physics.addBoxCollider(mx, baseY + h / 2, mz, w / 2, h / 2, d / 2);
+        return;
+      }
+      const overhang = bb && (Math.abs(bb.cx - mx) + bb.w * 0.46 > w / 2 + 1 ||
+        Math.abs(bb.cz - mz) + bb.d * 0.46 > d / 2 + 1);
+      if (node.kind === 'building' && (overhang || node.molId === 'west_osm_260481657_56')) {
+        if (addArchitectureCollider(obj, physics)) return;
+        bb = undefined;
+      }
+      physics.addBoxCollider(bb?.cx ?? mx, baseY + h / 2, bb?.cz ?? mz,
+        bb ? bb.w * 0.46 : w * 0.45, h / 2, bb ? bb.d * 0.46 : d * 0.45);
     }
   };
 
@@ -260,6 +419,8 @@ export function buildV21CampusAssets(
     if (packId === 'v21_west_east_gate') v21GateIds.add('west_east');
 
     for (const node of packMeta.nodes) {
+      // The boardwalk is positioned with its steps and colliders, above the water.
+      if (node.nodeName === 'yexi_bridge_v21') continue;
       const src = packMeta.nodes.length === 1 ? packScene : findPackNode(packScene, node.nodeName);
       if (!src) continue;
       const cloned = src.clone(true);
@@ -279,13 +440,18 @@ export function buildV21CampusAssets(
     }
   }
 
-  // 2. Place ALL ~245 Individual West / Mid / East Campus Buildings (each individually snapped to terrain!)
+  // 2. Ordinary buildings, excluding sites with dedicated models.
   for (const packId of CAMPUS_BUILDING_PACKS) {
     const packMeta = manifest.packs[packId];
     const packScene = models.get(packId);
     if (!packMeta || !packScene) continue;
 
     for (const node of packMeta.nodes) {
+      const osm = node.v21Name?.match(/OSM (\d+)$/)?.[1];
+      if (osm && CUSTOM_OSM_IDS.has(osm)) {
+        if (node.molId) replacedIds.add(node.molId);
+        continue;
+      }
       const src = findPackNode(packScene, node.nodeName);
       if (!src) continue;
       const cloned = src.clone(true);
@@ -293,7 +459,7 @@ export function buildV21CampusAssets(
     }
   }
 
-  // 3. Place ALL 8 Enterable-Building V21 Exterior Shells + Dynamic Proximity/Interior Switcher
+  // 3. Pair compatible shells with the corresponding walkable buildings.
   for (const spec of ENTERABLE_SHELL_PACK_TO_KEY) {
     const packMeta = manifest.packs[spec.packId];
     const packScene = models.get(spec.packId);

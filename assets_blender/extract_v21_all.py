@@ -485,6 +485,15 @@ def bake_clean_mesh_copy(src_obj, target_faces=None, x_clip=None, apply_non_gn_m
 
     # Weld tiny duplicate vertices (tight tolerance so sharp architecture stays crisp)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+    # The west entrance has eight single-surface glass panels. Give just these
+    # panels an underside for the game's front-face-only glass material.
+    if src_obj.name == '西图19 | 雨棚 · 折弧夹层玻璃与钢肋':
+        glass = mesh.materials.find('西图19 · 雨棚·夹层玻璃')
+        panels = [f for f in bm.faces if f.material_index == glass]
+        if len(panels) != 8:
+            raise ValueError(f'Unexpected west library canopy: {len(panels)} panels')
+        bm.normal_update()
+        bmesh.ops.solidify(bm, geom=panels, thickness=0.018)
     bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
@@ -858,6 +867,40 @@ if gmr_cleaned:
     manifest['packs']['v21_guomoruo_plaza'] = export_pack('v21_guomoruo_plaza', [gmr_merged], [gmr_info])
 
 # 1h. Pavilions & Bridges (Multi-node: Yexi Pavilion, Yexi Wood Bridge, Glasses Lake Yijian Pavilion)
+def yexi_wood_railings(hardware):
+    """The railings are part of the campus-wide path mesh, separate from the planks and fittings."""
+    paths = bpy.data.objects['栈桥与亲水步道']
+    wood = paths.data.materials.find('科大  |  wood')
+    bm = bmesh.new()
+    bm.from_mesh(paths.data)
+    bm.transform(paths.matrix_world)
+    # Clip to this bridge in source coordinates. Omit the path deck at Z=2.98
+    # but keep the bottom caps of the posts embedded in it at Z=2.91.
+    def is_railing(face):
+        x, y, z = face.calc_center_median()
+        return (face.material_index == wood and -678.34 < x < -654.34 and 252.39 < y < 272.62
+                and (z > 3 or abs(z - 2.91) < 0.001))
+
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not is_railing(f)], context='FACES')
+    tops = [f.calc_center_median() for f in bm.faces if len(f.verts) == 6 and f.normal.z > 0.99]
+    metal = hardware.data.materials.find('科大  |  gunmetal')
+    caps = [hardware.matrix_world @ f.center for f in hardware.data.polygons
+            if f.material_index == metal and f.normal.z > 0.99]
+    # The two shore-end caps have no posts in V21. Match the other hexagonal posts.
+    for cap in caps:
+        if not any((cap - top).xy.length < 0.01 for top in tops):
+            matrix = Matrix.Translation((cap.x, cap.y, 3.43)) @ Matrix.Rotation(math.pi / 6, 4, 'Z')
+            bmesh.ops.create_cone(bm, segments=6, radius1=0.064, radius2=0.064, depth=1.04,
+                                  cap_ends=True, matrix=matrix)
+    if len(caps) != 40 or len(bm.faces) != 40 * 8 + 38 * 6:
+        raise ValueError('Unexpected Yexi bridge posts or handrails')
+    mesh = bpy.data.meshes.new('Yexi wood railings')
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(get_or_create_clean_mat(paths.data.materials[wood]))
+    return bpy.data.objects.new('Yexi wood railings', mesh)
+
 pav_nodes = []
 pav_entries = []
 for nid, onames, tf in [
@@ -865,9 +908,12 @@ for nid, onames, tf in [
     ('yexi_bridge_v21', ['西区 · 也西湖 | 木栈桥 · 横铺板与栏杆五金'], 4500),
     ('yijian_pavilion_v21', ['一鉴亭 · 眼镜湖'], 5500),
 ]:
-    c_objs = [bake_clean_mesh_copy(o, target_faces=tf, allow_collapse=True) for o in get_objs_by_names(onames)]
+    sources = get_objs_by_names(onames)
+    c_objs = [bake_clean_mesh_copy(o, target_faces=tf, allow_collapse=True) for o in sources]
     c_objs = [x for x in c_objs if x]
     if c_objs:
+        if nid == 'yexi_bridge_v21':
+            c_objs.append(yexi_wood_railings(sources[0]))
         j = join_objects(c_objs, nid)
         inf = recenter_object_to_local_origin(j)
         inf['nodeName'] = nid
@@ -878,11 +924,21 @@ for nid, onames, tf in [
 if pav_nodes:
     manifest['packs']['v21_pavilions_lakes'] = export_pack('v21_pavilions_lakes', pav_nodes, pav_entries)
 
-# 1i. West Library Complete Showcase (Main Tower + V19 4-Step Terrace, Glass Canopy & Flowerbeds; strip flat paving slab!)
+# 1i. Two library inscriptions consist of editable curves, one gold face
+# and one bronze backing per character. Their mesh frames are collected separately.
+def library_inscription(name):
+    collection = bpy.data.collections[name + ' · 正门题字']
+    curves = [o for o in collection.objects if o.type == 'CURVE' and not o.hide_render and not o.hide_viewport]
+    if len(curves) != 6:
+        raise ValueError(f'{name}: expected six inscription layers, found {len(curves)}')
+    return curves
+
+# Keep the complete V19 south entrance, including the paved forecourt.
 extract_single_hero_pack(
     'v21_west_library_plaza',
     get_objs_by_names(['西区图书馆  ·  OSM 259873139', '西区图书馆 · 字架']) +
-    collect_meshes_from_cols(['V19 | 西图南门 · 门厅、石坪与两侧花坛'], exclude_substrings=('陶盆与木本绿植', '草缘', '馆前石坪')),
+    collect_meshes_from_cols(['V19 | 西图南门 · 门厅、石坪与两侧花坛']) +
+    library_inscription('西区图书馆'),
     target_faces_per_obj=14000,
     total_target_faces=22000,
     mol_id='west_library',
@@ -1005,6 +1061,41 @@ if cafe_nodes:
 # ===========================================================================
 # 3. ALL REMAINING EXTERIOR CAMPUS BUILDINGS (West + Mid + East: ~245 buildings!)
 # ===========================================================================
+def fix_west_building_winding(mesh, source_name):
+    """Fix known inside-out surfaces in local space before single-sided rendering."""
+    if '1135310375' in source_name:  # 气膜馆: the two arched end caps originally both face south.
+        for face in mesh.polygons:
+            if len(face.vertices) > 4 and abs(face.normal.y) > 0.999 and face.center.y * face.normal.y < 0:
+                face.flip()
+        mesh.update()
+    elif '259873143' in source_name:  # 生命科学学院: inverted solid wall and metal posts.
+        # Most of this mesh consists of open facade details. Only flip closed,
+        # six-sided boxes with all six normals pointing towards their own centre.
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bm.normal_update()
+        for seed in bm.faces:
+            if seed.tag:
+                continue
+            shell = [seed]
+            seed.tag = True
+            for face in shell:
+                for edge in face.edges:
+                    for other in edge.link_faces:
+                        if not other.tag:
+                            other.tag = True
+                            shell.append(other)
+            if len(shell) != 6 or any(len(f.verts) != 4 for f in shell):
+                continue
+            if not all(e.is_manifold and e.is_contiguous for f in shell for e in f.edges):
+                continue
+            centre = sum((f.calc_center_median() for f in shell), Vector()) / len(shell)
+            if all((f.calc_center_median() - centre).dot(f.normal) < 0 for f in shell):
+                for f in shell:
+                    mesh.polygons[f.index].flip()
+        bm.free()
+        mesh.update()
+
 def extract_campus_buildings_pack(pack_id, col_names, extra_grouped_attachments=None):
     """
     Exports EVERY building in col_names as an independent locally-centered child node
@@ -1031,6 +1122,8 @@ def extract_campus_buildings_pack(pack_id, col_names, extra_grouped_attachments=
             tf = None  # Keep lightweight buildings untouched!
 
         parts = [bake_clean_mesh_copy(so, target_faces=tf)]
+        if so.name == '东区图书馆  ·  OSM 284161541':
+            parts.extend(bake_clean_mesh_copy(o) for o in library_inscription('东区图书馆'))
         if extra_grouped_attachments and so.name in extra_grouped_attachments:
             for att_name in extra_grouped_attachments[so.name]:
                 ao = bpy.data.objects.get(att_name)
@@ -1044,6 +1137,7 @@ def extract_campus_buildings_pack(pack_id, col_names, extra_grouped_attachments=
         idx += 1
         obj = join_objects(parts, node_name)
         info = recenter_object_to_local_origin(obj)
+        fix_west_building_winding(obj.data, so.name)
         mol_id = match_mol_building(so.name, info['mol_xz'][0], info['mol_xz'][1])
         # Never accidentally tag an enterable building as replaced exterior!
         if mol_id in ('teach1', 'teach2', 'teach3a', 'teach3b', 'teach3c', 'teach5', 'mid_dorm6', 'gym', 'art'):

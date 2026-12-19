@@ -206,8 +206,8 @@
     "v21_pavilions_lakes": {
       "id": "v21_pavilions_lakes",
       "url": "/models/v21/v21_pavilions_lakes.glb",
-      "glb_kb": 323.7,
-      "faces": 17739,
+      "glb_kb": 329.0,
+      "faces": 18287,
       "nodes": [
         {
           "v21_center": [
@@ -244,7 +244,7 @@
             1.19,
             20.22
           ],
-          "faces": 4616,
+          "faces": 5164,
           "nodeName": "yexi_bridge_v21",
           "kind": "pavilion",
           "molId": null
@@ -274,25 +274,25 @@
     "v21_west_library_plaza": {
       "id": "v21_west_library_plaza",
       "url": "/models/v21/v21_west_library_plaza.glb",
-      "glb_kb": 911.8,
-      "faces": 63586,
+      "glb_kb": 1209.9,
+      "faces": 80672,
       "nodes": [
         {
           "v21_center": [
             -461.03,
-            247.06
+            244.88
           ],
           "v21_z0": 2.72,
           "mol_xz": [
             -479.51,
-            -247.12
+            -244.94
           ],
           "size": [
             96.19,
             67.5,
-            88.85
+            93.21
           ],
-          "faces": 63586,
+          "faces": 80672,
           "nodeName": "v21_west_library_plaza",
           "kind": "landmark",
           "molId": "west_library"
@@ -2858,8 +2858,8 @@
     "v21_east_buildings": {
       "id": "v21_east_buildings",
       "url": "/models/v21/v21_east_buildings.glb",
-      "glb_kb": 8319.5,
-      "faces": 573034,
+      "glb_kb": 8353.7,
+      "faces": 574972,
       "nodes": [
         {
           "v21_center": [
@@ -3464,7 +3464,7 @@
             27.66,
             46.27
           ],
-          "faces": 41404,
+          "faces": 43342,
           "nodeName": "v21_east_buildings_028",
           "v21Name": "东区图书馆  ·  OSM 284161541",
           "kind": "building",

@@ -5,7 +5,7 @@ import type { TerrainSystem } from '@/world/TerrainSystem';
 import type { PhysicsWorld } from '@/physics/PhysicsWorld';
 import { ToonMaterials } from '@/render/ToonMaterials';
 import { ModelLoader } from '@/render/ModelLoader';
-import { K_SCALE, polyBBox, polyClosestOnBoundary, polyContains, transformPolygon } from '@/world/CoordinateSystem';
+import { polyBBox, polyClosestOnBoundary, polyContains, transformPolygon } from '@/world/CoordinateSystem';
 import { createPitchedRoofGeometry, createSolidPrismGeometry } from '@/world/PolygonGeometry';
 
 /**
@@ -40,6 +40,7 @@ export const SIGNATURE_CUSTOM_IDS = new Set<string>([
   'mid_osm_1135310372_268',
   'mid_osm_1135842423_320',
   'west_osm_259958053_30',
+  'east_osm_1135310350_257',
   'east_osm_298813543_157',
 ]);
 
@@ -99,15 +100,17 @@ export function buildSignatureLandmarks(
   const westLib = findB('west_library');
   if (westLib) {
     if (hasV21(westLib)) {
-      const tpZ = westLib.bbox.maxz + 24;
+      // Face the south portico from the far edge of the original stone plaza.
+      const tpX = -494.96;
+      const tpZ = -198.9;
       teleports.push({
         id: 'west_library_tower',
         label: '西区图书馆',
         campus: 'west',
-        x: westLib.bbox.cx,
-        y: terrain.heightAt(westLib.bbox.cx, tpZ) + 0.3,
+        x: tpX,
+        y: terrain.heightAt(tpX, tpZ) + 0.3,
         z: tpZ,
-        yaw: 0,
+        yaw: -0.02,
         note: 'V21 实景建筑：西区图书馆主塔 + 折弧夹层玻璃雨棚 + 双花坛',
       });
     } else {
@@ -2138,35 +2141,59 @@ function buildYanjiciPlaza(
   root.add(g);
 }
 
-/**
- * Real West Campus 九曲桥 (Multi-Angle Zig-Zag Dark Reddish-Brown Wooden Boardwalk Bridge)
- * connecting Yexi Lake east stone embankment to the island & 一心亭!
- */
+// Intersect adjacent offset lines at each bend so the outside edges meet.
+function boardwalkEdge(path: Point2[], offset: number): Point2[] {
+  const normals = path.slice(1).map(([x, z], i) =>
+    new THREE.Vector2(path[i][1] - z, x - path[i][0]).normalize(),
+  );
+  return path.map(([x, z], i) => {
+    const a = normals[i - 1] ?? normals[0];
+    const b = normals[i] ?? a;
+    const scale = offset / (1 + a.dot(b));
+    return [x + (a.x + b.x) * scale, z + (a.y + b.y) * scale];
+  });
+}
+
+/** The V21 boardwalk follows five surveyed spans from 一心亭 to the southwest shore. */
 export function buildYexiZigZagBridge(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
-  islandCenter?: Point2,
+  osmRoads: OsmRoadsData,
+  bridge?: THREE.Object3D,
 ): THREE.Group {
   const g = new THREE.Group();
   g.name = 'yexi-jiuqu-zigzag-bridge';
+  const pts = osmRoads.roads.find((r) => r.id === 'osm_road_260582455')?.points;
+  if (!pts || pts.length < 2) return g;
 
-  const [ix, iz] = islandCenter ?? [-316 * K_SCALE, -108 * K_SCALE];
-  // Multi-angle zig-zag waypoints from east granite shore onto the island path toward 一心亭
-  const pts: Point2[] = [
-    [ix + 38, iz + 4],
-    [ix + 29, iz - 2.5],
-    [ix + 21, iz + 3.2],
-    [ix + 13.5, iz - 1.5],
-    [ix + 6.2, iz + 0.8],
-  ];
+  const island = pts[0];
+  const shore = pts[pts.length - 1];
+  const steps = osmRoads.roads.find((r) => r.id === 'osm_road_260582454');
+  const end = steps && steps.points.length >= 2 ? steps.points.at(-1) : undefined;
+  const waterY = terrain.waterLevels.get('water_yexi') ?? terrain.heightAt(...island) - 0.65;
+  const deckY = Math.max(terrain.heightAt(...island), waterY + 0.65);
+  // Measured on yexi_bridge_v21: planks are 2.384 m wide, 0.193 m above the origin.
+  const width = 2.38;
+  const thickness = 0.193;
+  if (bridge) {
+    bridge.position.set((island[0] + shore[0]) / 2, deckY - thickness, (island[1] + shore[1]) / 2);
+    g.add(bridge);
+  }
 
-  const woodDark = 0x784333; // Real dark reddish-brown boardwalk wood from vr.shouxi360!
-  const railDark = 0x5c3226;
-  const pierStone = 0xc9c5bc;
-
-  const waterY = terrain.heightAt(ix + 24, iz) + 1.25;
-  const deckY = Math.max(waterY, terrain.heightAt(ix + 38, iz + 4) + 0.35);
+  // The GLB has thin individual planks. Join them to the piers with a continuous
+  // timber base, including the angled joint underneath the first stone tread.
+  const course = pts.slice();
+  if (end) {
+    course.push([shore[0] + (end[0] - shore[0]) * 0.1, shore[1] + (end[1] - shore[1]) * 0.1]);
+  }
+  const outline = [...boardwalkEdge(course, width / 2), ...boardwalkEdge(course, -width / 2).reverse()];
+  const deck = new THREE.Mesh(
+    createSolidPrismGeometry(outline, deckY - thickness, deckY - (bridge ? 0.007 : 0)),
+    materials.getToon(bridge ? 0x56372b : 0x784333),
+  );
+  deck.castShadow = deck.receiveShadow = true;
+  g.add(deck);
 
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
@@ -2174,32 +2201,48 @@ export function buildYexiZigZagBridge(
     const dx = b[0] - a[0];
     const dz = b[1] - a[1];
     const len = Math.hypot(dx, dz);
-    const mx = (a[0] + b[0]) * 0.5;
-    const mz = (a[1] + b[1]) * 0.5;
+    if (len < 0.01) continue;
+    const mx = (a[0] + b[0]) / 2;
+    const mz = (a[1] + b[1]) / 2;
     const rotY = -Math.atan2(dz, dx);
-    const width = 2.6;
+    const cy = deckY - thickness / 2;
 
-    // Walkable boardwalk deck + Rapier collider
-    addOutlinedBox(g, mx, deckY, mz, len + 0.45, 0.24, width, woodDark, materials, physics, rotY);
-
-    // Stone piers descending into Yexi Lake
-    addOutlinedBox(g, a[0], deckY - 1.5, a[1], 0.8, 3.0, 1.8, pierStone, materials, undefined, rotY);
-
-    // Low dark-brown wooden post-and-railings neatly inset from segment corners (zero corner rail clipping!)
-    const nx = -dz / len;
-    const nz = dx / len;
-    const railLen = Math.max(1.0, len - 0.55);
+    // Overlap the collision slabs slightly so the capsule stays grounded at bends.
+    physics.addBoxCollider(mx, cy, mz, len / 2 + 0.13, thickness / 2, width / 2, rotY);
+    // The GLB includes the railings but no piers. Seat each pier in the actual lakebed.
+    const bottom = terrain.heightAt(...b) - 0.55;
+    const top = deckY - 0.09;
+    if (top > bottom) {
+      addOutlinedBox(g, b[0], (bottom + top) / 2, b[1], 0.72, top - bottom, 1.86, 0xc9c5bc, materials, undefined, rotY);
+    }
     for (const side of [-1, 1]) {
-      const rx = mx + nx * (width * 0.45) * side;
-      const rz = mz + nz * (width * 0.45) * side;
-      addOutlinedBox(g, rx, deckY + 0.52, rz, railLen, 0.09, 0.09, railDark, materials, undefined, rotY);
-      for (const frac of [0.18, 0.5, 0.82]) {
-        const px = a[0] + dx * frac + nx * (width * 0.45) * side;
-        const pz = a[1] + dz * frac + nz * (width * 0.45) * side;
-        addOutlinedBox(g, px, deckY + 0.3, pz, 0.09, 0.56, 0.09, railDark, materials, undefined, rotY);
+      const rx = mx - (dz / len) * 1.09 * side;
+      const rz = mz + (dx / len) * 1.09 * side;
+      physics.addBoxCollider(rx, deckY + 0.48, rz, len / 2, 0.48, 0.045, rotY);
+      if (bridge) continue;
+      addOutlinedBox(g, rx, deckY + 0.92, rz, len, 0.09, 0.09, 0x5c3226, materials, undefined, rotY);
+      for (const t of [-0.46, 0, 0.46]) {
+        addOutlinedBox(g, rx + dx * t, deckY + 0.45, rz + dz * t, 0.09, 0.94, 0.09, 0x5c3226, materials);
       }
     }
   }
 
+  // The last span ends above the bank. Follow the mapped approach down to dry land.
+  if (steps && end) {
+    const dx = end[0] - shore[0];
+    const dz = end[1] - shore[1];
+    const ground = terrain.heightAt(...end);
+    const count = Math.max(1, Math.ceil(Math.abs(deckY - ground) / 0.18));
+    const tread = Math.hypot(dx, dz) / count;
+    const base = Math.min(terrain.heightAt(...shore), ground) - 0.35;
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count;
+      const y = deckY + (ground - deckY) * i / count;
+      addOutlinedBox(
+        g, shore[0] + t * dx, (y + base) / 2, shore[1] + t * dz,
+        tread + 0.05, y - base, steps.widthM, 0xc9c5bc, materials, physics, -Math.atan2(dz, dx),
+      );
+    }
+  }
   return g;
 }

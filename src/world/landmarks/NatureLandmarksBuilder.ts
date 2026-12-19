@@ -187,7 +187,7 @@ export function buildNatureLandmarks(
       y: terrain.heightAt(ix + 8.5, iz) + 0.25,
       z: iz,
       yaw: Math.PI * 0.5,
-      note: '六角湖心亭 + 环岛水杉 + 木桥连通东岸',
+      note: '六角湖心亭与环岛水杉，沿九曲桥可步行至西南岸',
     },
   };
 }

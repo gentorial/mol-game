@@ -208,7 +208,7 @@ export function buildCampusWorld(
   root.add(terrain.group);
 
   // 4. Build Water Surfaces + Yexi Lake 九曲桥 at real OSM island coordinates!
-  buildWaterAndBridges(root, waterPolys, terrain, materials, physics, campusMap.meta);
+  buildWaterAndBridges(root, waterPolys, terrain, materials, physics, osmRoads, models);
 
   // (Roads, granite plazas, athletic tracks & courts are painted directly onto the 4096x3072 terrain
   //  texture with 0.000mm terrain conformity — zero floating ShapeGeometry slabs or wireframe lines!)
@@ -251,20 +251,6 @@ export function buildCampusWorld(
       builtT3.insideRoom3A101,
       builtT3.cWingEntrance,
     );
-    let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
-    for (const tb of t3List) {
-      if (tb.bbox.minx < minx) minx = tb.bbox.minx;
-      if (tb.bbox.maxx > maxx) maxx = tb.bbox.maxx;
-      if (tb.bbox.minz < minz) minz = tb.bbox.minz;
-      if (tb.bbox.maxz > maxz) maxz = tb.bbox.maxz;
-    }
-    enterableTargets.set('teach3', {
-      key: 'teach3',
-      interiorGroup: builtT3.group,
-      bbox: { minx, maxx, minz, maxz, cx: (minx + maxx) * 0.5, cz: (minz + maxz) * 0.5, w: maxx - minx, d: maxz - minz },
-      enterPad: 6.0,
-      exitPad: 9.0,
-    });
     interiorCount += t3List.length;
   }
 
@@ -276,13 +262,15 @@ export function buildCampusWorld(
     const built = buildPlanBuilding(b, plan, materials, physics, models);
     root.add(built.group);
     teleports.push(built.entrance);
-    enterableTargets.set(b.id, {
-      key: b.id,
-      interiorGroup: built.group,
-      bbox: b.bbox,
-      enterPad: 5.0,
-      exitPad: 8.0,
-    });
+    if (b.id !== 'teach5') {
+      enterableTargets.set(b.id, {
+        key: b.id,
+        interiorGroup: built.group,
+        bbox: b.bbox,
+        enterPad: 5.0,
+        exitPad: 8.0,
+      });
+    }
     interiorCount++;
   }
 
@@ -309,8 +297,8 @@ export function buildCampusWorld(
   });
   interiorCount++;
 
-  // 6c-3. USTC V21 Full 3-Campus Real-Architecture Overhaul (244+ buildings, 10 bespoke landmarks & 8 enterable shells!)
-  const v21 = buildV21CampusAssets(buildings, terrain, physics, models, v21Manifest, enterableTargets);
+  // 6c-3. USTC V21 Full 3-Campus Real-Architecture Overhaul (244+ buildings, 10 bespoke landmarks & 6 compatible shells!)
+  const v21 = buildV21CampusAssets(buildings, terrain, physics, models, v21Manifest, enterableTargets, materials);
   root.add(v21.group);
   teleports.push(...v21.teleports);
 
@@ -372,6 +360,7 @@ export function buildCampusWorld(
     lawnPolys,
     terrain,
     materials,
+    v21.replacedIds,
     models,
     campusMap.meta,
     osmRoads,
@@ -507,7 +496,8 @@ function buildWaterAndBridges(
   terrain: TerrainSystem,
   materials: ToonMaterials,
   physics: PhysicsWorld,
-  campusMeta?: CampusMapData['meta'],
+  osmRoads: OsmRoadsData,
+  models: HighPolyModelMap,
 ): void {
   const waterGroup = new THREE.Group();
   waterGroup.name = 'campus-water';
@@ -587,8 +577,10 @@ function buildWaterAndBridges(
     waterGroup.add(rimMesh);
   }
 
-  // Real Yexi Lake multi-angle zig-zag wooden bridge (九曲桥) linking east shore to real OSM island & 一心亭!
-  waterGroup.add(buildYexiZigZagBridge(terrain, materials, physics, campusMeta?.yexi_island_center));
+  const bridge = models.get('v21_pavilions_lakes')?.getObjectByName('yexi_bridge_v21');
+  const boardwalk = buildYexiZigZagBridge(terrain, materials, physics, osmRoads, bridge?.clone(true));
+  batchStaticGroup(boardwalk);
+  waterGroup.add(boardwalk);
 
   root.add(waterGroup);
 }
@@ -832,6 +824,7 @@ function buildAnimePlantings(
   lawnPolys: Array<{ id: string; name: string; type?: string; campus?: string; polygon: Point2[] }>,
   terrain: TerrainSystem,
   materials: ToonMaterials,
+  replacedIds: ReadonlySet<string>,
   models?: HighPolyModelMap,
   campusMeta?: CampusMapData['meta'],
   osmRoads?: OsmRoadsData,
@@ -1114,6 +1107,20 @@ function buildAnimePlantings(
     }
   }
 
+  // The V21 forecourt and outdoor stairs extend past the map footprints.
+  // Filter after sampling to preserve the seeded layout everywhere else.
+  const westPlaza = replacedIds.has('west_library');
+  const eastSteps = replacedIds.has('east_library');
+  for (const instances of [deciduous, metasequoia, sakura, hedges, flowerbeds, campusLamps]) {
+    for (let i = instances.length - 1; i >= 0; i--) {
+      const [x, , z] = instances[i].pos;
+      if ((westPlaza && x >= -513 && x <= -481 && z >= -222 && z <= -198) ||
+          (eastSteps && x >= 620 && x <= 640 && z >= 14 && z <= 25)) {
+        instances.splice(i, 1);
+      }
+    }
+  }
+
   // Emit all foliage & campus street lamps via ultra-fast GPU InstancedMesh (~6 draw calls total!)
   const decModel = models?.get('tree_deciduous');
   if (deciduous.length > 0 && decModel) {
@@ -1271,6 +1278,7 @@ function buildCampusStreetLife(
       const frac = hub.benches === 1 ? 0.5 : i / (hub.benches - 1);
       const px = b.bbox.minx + 14 + frac * Math.max(10, b.bbox.w - 28);
       const pz = baseZ - 1.2;
+      if (hub.id === 'west_library' && models.has('v21_west_library_plaza') && Math.abs(px + 494.56) < 6) continue;
       if (!isSpotClear(px, pz)) continue;
       benchTransforms.push({
         pos: [px, terrain.heightAt(px, pz), pz],

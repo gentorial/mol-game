@@ -415,6 +415,31 @@ def build_street_lamp():
     export_asset("street_lamp_ustc")
 
 
+def check_furniture_joints(joints, clearance=()):
+    """Check actual beveled surfaces before saving. Slanted parts can overlap in bounds alone."""
+    from mathutils.bvhtree import BVHTree
+
+    deps = bpy.context.evaluated_depsgraph_get()
+    trees = {}
+
+    def tree(name):
+        if name not in trees:
+            obj = bpy.context.scene.objects[name]
+            bm = bmesh.new()
+            bm.from_object(obj, deps)
+            bm.transform(obj.matrix_world)
+            trees[name] = BVHTree.FromBMesh(bm)
+            bm.free()
+        return trees[name]
+
+    for a, b in joints:
+        if not tree(a).overlap(tree(b)):
+            raise ValueError(f"Detached furniture parts: {a}, {b}")
+    for a, b in clearance:
+        if tree(a).overlap(tree(b)):
+            raise ValueError(f"Furniture clipping: {a}, {b}")
+
+
 # ---------------------------------------------------------------------------
 # 5. High-Poly Classroom Lecture Desk + Contoured Orange Chairs (Doubao Image 2)
 # ---------------------------------------------------------------------------
@@ -430,24 +455,32 @@ def build_classroom_desk_chair():
     W = 1.65
     # Contoured beveled desktop + modesty panel + steel under-rack
     add_box("Desktop", (W, 0.52, 0.045), loc=(0, 0, 0.74), mat=wood, bevel=0.012)
-    add_box("ModestyPanel", (W - 0.12, 0.025, 0.34), loc=(0, 0.22, 0.54), mat=wood_edge, bevel=0.006)
-    add_box("BookShelf", (W - 0.16, 0.34, 0.02), loc=(0, 0.02, 0.59), mat=steel, bevel=0.005)
+    add_box("ModestyPanel", (W - 0.12, 0.025, 0.35), loc=(0, 0.21, 0.548), mat=wood_edge, bevel=0.006)
+    add_box("BookShelf", (W - 0.21, 0.34, 0.02), loc=(0, 0, 0.59), mat=steel, bevel=0.005)
+    joints = [("ModestyPanel", "Desktop")]
     for sx in (-W * 0.44, W * 0.44):
         add_cyl(f"LegF_{sx}", 0.022, 0.022, 0.73, segs=8, loc=(sx, 0.18, 0.365), mat=steel)
         add_cyl(f"LegB_{sx}", 0.022, 0.022, 0.73, segs=8, loc=(sx, -0.18, 0.365), mat=steel)
         add_cyl(f"FootBar_{sx}", 0.02, 0.02, 0.44, segs=8, loc=(sx, 0, 0.02), rot=(math.pi / 2, 0, 0), mat=steel)
+        joints.extend([("BookShelf", f"LegF_{sx}"), ("BookShelf", f"LegB_{sx}")])
 
-    # 2 ergonomic contoured orange chairs neatly tucked behind desk (-Y side)
+    # Both uprights and the backrest lean away from the desktop about the seat edge.
+    tilt = 0.14
+    leg_z = 0.39 * math.cos(tilt) + 0.015 * math.sin(tilt)
+    leg_y = -0.60 + (0.44 - leg_z) * math.tan(tilt)
+    back_y = -0.60 + (0.44 - 0.70) * math.tan(tilt) + 0.03
     for idx, cx in enumerate((-0.42, 0.42)):
         # Curved seat pan
         add_box(f"Seat_{idx}", (0.46, 0.42, 0.045), loc=(cx, -0.44, 0.44), mat=orange, bevel=0.016)
         # Tilted contoured backrest
-        add_box(f"Back_{idx}", (0.46, 0.045, 0.34), loc=(cx, -0.64, 0.70), rot=(-0.16, 0, 0), mat=orange_dark, bevel=0.016)
+        add_box(f"Back_{idx}", (0.46, 0.045, 0.34), loc=(cx, back_y, 0.70), rot=(tilt, 0, 0), mat=orange_dark, bevel=0.016)
         # Tubular chair legs & back supports
         for lx in (-0.19, 0.19):
             add_cyl(f"CLegF_{idx}_{lx}", 0.015, 0.015, 0.43, segs=8, loc=(cx + lx, -0.28, 0.215), mat=steel)
-            add_cyl(f"CLegB_{idx}_{lx}", 0.015, 0.015, 0.74, segs=8, loc=(cx + lx, -0.60, 0.37), rot=(-0.08, 0, 0), mat=steel)
+            add_cyl(f"CLegB_{idx}_{lx}", 0.015, 0.015, 0.78, segs=8, loc=(cx + lx, leg_y, leg_z), rot=(tilt, 0, 0), mat=steel)
+            joints.extend([(f"Back_{idx}", f"CLegB_{idx}_{lx}"), (f"Seat_{idx}", f"CLegB_{idx}_{lx}")])
 
+    check_furniture_joints(joints)
     export_asset("classroom_desk_chair")
 
 
@@ -477,28 +510,52 @@ def build_dorm_loft_unit():
     add_sphere("PillowMesh", 0.24, loc=(0, L * 0.34, 2.04), scale=(1.55, 0.95, 0.42), subdiv=2, mat=pillow, noise=0.04)
     add_box("Duvet", (W - 0.1, L * 0.56, 0.11), loc=(0, -L * 0.14, 2.03), mat=quilt, bevel=0.045)
 
-    # Protective curved top guardrails
-    add_box("GuardFront", (0.03, L * 0.72, 0.03), loc=(W / 2, -L * 0.12, 2.22), mat=steel, bevel=0.006)
-    add_box("GuardFrontMid", (0.025, L * 0.72, 0.025), loc=(W / 2, -L * 0.12, 2.06), mat=steel, bevel=0.005)
+    # Leave a clear opening over the ladder and anchor both guard rails to the bed.
+    rails = (L * 0.22, L * 0.46)
+    guard_length = rails[0] + L / 2
+    guard_y = rails[0] - guard_length / 2
+    add_box("GuardPost", (0.035, 0.035, 0.42), loc=(W / 2, rails[0], 2.03), mat=steel)
+    add_box("GuardFront", (0.03, guard_length, 0.03), loc=(W / 2, guard_y, 2.22), mat=steel, bevel=0.006)
+    add_box("GuardFrontMid", (0.025, guard_length, 0.025), loc=(W / 2, guard_y, 2.06), mat=steel, bevel=0.005)
     add_box("GuardBack", (0.03, L, 0.03), loc=(-W / 2, 0, 2.22), mat=steel, bevel=0.006)
+    joints = [("GuardPost", "BedDeck")]
+    for guard in ("GuardFront", "GuardFrontMid"):
+        joints.extend([(guard, "GuardPost"), (guard, f"Post_{W / 2}_{-L / 2}")])
 
-    # Climbing ladder at front-end of bed
-    for ly in (L * 0.22, L * 0.46):
-        add_cyl(f"LadRail_{ly}", 0.018, 0.018, 1.95, segs=8, loc=(W / 2 + 0.08, ly, 0.98), rot=(0, -0.08, 0), mat=steel)
+    # Use the same sloping centerline for both rails and every rung.
+    tilt, radius, top = 0.08, 0.018, 1.86
+    foot = radius * math.sin(tilt)
+    mid = (foot + top) / 2
+
+    def ladder_x(z):
+        return W / 2 + (top - z) * math.tan(tilt)
+
+    for ly in rails:
+        add_cyl(f"LadRail_{ly}", radius, radius, (top - foot) / math.cos(tilt), segs=8,
+                loc=(ladder_x(mid), ly, mid), rot=(0, -tilt, 0), mat=steel)
+        joints.append((f"LadRail_{ly}", "BedDeck"))
     for r in range(5):
         rz = 0.32 + r * 0.34
-        add_cyl(f"LadRung_{r}", 0.015, 0.015, 0.26, segs=8, loc=(W / 2 + 0.08 - r * 0.02, L * 0.34, rz), rot=(math.pi / 2, 0, 0), mat=steel)
+        add_cyl(f"LadRung_{r}", 0.015, 0.015, rails[1] - rails[0], segs=8,
+                loc=(ladder_x(rz), sum(rails) / 2, rz), rot=(math.pi / 2, 0, 0), mat=steel)
+        joints.extend((f"LadRung_{r}", f"LadRail_{ly}") for ly in rails)
 
-    # Lower study desk + 3-drawer cabinet + bookshelf hutch + swivel chair
-    add_box("StudyDesk", (W - 0.04, L * 0.68, 0.045), loc=(0, -L * 0.14, 0.76), mat=wood, bevel=0.01)
+    # The desk spans a floor-standing end panel and the wardrobe.
+    add_box("DeskEnd", (W - 0.02, 0.04, 0.745), loc=(0, -L / 2 + 0.03, 0.3725), mat=wood)
+    add_box("StudyDesk", (W - 0.04, L * 0.68 + 0.01, 0.045), loc=(0, -L * 0.14, 0.76), mat=wood, bevel=0.01)
     add_box("Wardrobe", (W - 0.04, L * 0.28, 1.78), loc=(0, L * 0.34, 0.89), mat=wood, bevel=0.012)
-    add_box("BookHutch", (0.28, L * 0.66, 0.62), loc=(-W / 2 + 0.16, -L * 0.14, 1.10), mat=wood_dark, bevel=0.008)
-    # Study chair tucked under desk
-    add_box("ChairSeat", (0.42, 0.40, 0.045), loc=(0.24, -0.18, 0.45), mat=chair_col, bevel=0.015)
-    add_box("ChairBack", (0.045, 0.38, 0.34), loc=(0.43, -0.18, 0.66), mat=chair_col, bevel=0.015)
-    add_cyl("ChairStem", 0.025, 0.03, 0.42, segs=8, loc=(0.24, -0.18, 0.22), mat=steel)
-    add_cyl("ChairFoot", 0.22, 0.22, 0.04, segs=10, loc=(0.24, -0.18, 0.02), mat=steel)
+    add_box("BookHutch", (0.28, L * 0.66, 0.62), loc=(-W / 2 + 0.16, -L * 0.14, 1.09), mat=wood_dark, bevel=0.008)
+    # The chair clears the desktop and the backpack placed beside it in game.
+    cx, cy = 0.32, -0.36
+    add_box("ChairSeat", (0.42, 0.40, 0.045), loc=(cx, cy, 0.45), mat=chair_col, bevel=0.015)
+    add_box("ChairBack", (0.045, 0.38, 0.34), loc=(cx + 0.19, cy, 0.63), mat=chair_col, bevel=0.015)
+    add_cyl("ChairStem", 0.025, 0.03, 0.42, segs=8, loc=(cx, cy, 0.22), mat=steel)
+    add_cyl("ChairFoot", 0.22, 0.22, 0.04, segs=10, loc=(cx, cy, 0.02), mat=steel)
 
+    joints.extend(("DeskEnd", f"Post_{sx}_{-L / 2}") for sx in (-W / 2, W / 2))
+    joints.extend([("StudyDesk", "DeskEnd"), ("StudyDesk", "Wardrobe"),
+                   ("StudyDesk", "BookHutch"), ("ChairBack", "ChairSeat")])
+    check_furniture_joints(joints, clearance=[("ChairBack", "StudyDesk")])
     export_asset("dorm_loft_unit")
 
 
@@ -510,15 +567,29 @@ def build_bench_campus():
     wood = make_mat("BenchWood", hex_rgb(0xc68b58), roughness=0.65)
     iron = make_mat("BenchIron", hex_rgb(0x363e4a), roughness=0.45, metallic=0.65)
 
+    tilt = 0.20
+    # Account for the beveled bottom edge when setting the feet on the ground.
+    leg_bevel = 0.008
+    leg_z = 0.44 * math.cos(tilt) + (0.03 - leg_bevel) * math.sin(tilt)
+    joints = []
     for i in range(4):
         add_box(f"SeatSlat_{i}", (1.75, 0.095, 0.032), loc=(0, -0.16 + i * 0.11, 0.44), mat=wood, bevel=0.008)
     for i in range(3):
-        add_box(f"BackSlat_{i}", (1.75, 0.032, 0.10), loc=(0, -0.25 - i * 0.03, 0.60 + i * 0.12), rot=(-0.2, 0, 0), mat=wood, bevel=0.008)
+        z = 0.556 + i * 0.14
+        y = -0.25 - (z - leg_z) * math.tan(tilt) + 0.04
+        add_box(f"BackSlat_{i}", (1.75, 0.032, 0.10), loc=(0, y, z), rot=(tilt, 0, 0), mat=wood, bevel=0.008)
     for sx in (-0.74, 0.74):
-        add_box(f"LegF_{sx}", (0.05, 0.06, 0.45), loc=(sx, 0.16, 0.225), mat=iron, bevel=0.008)
-        add_box(f"LegB_{sx}", (0.05, 0.06, 0.88), loc=(sx, -0.24, 0.44), rot=(-0.12, 0, 0), mat=iron, bevel=0.008)
-        add_box(f"Arm_{sx}", (0.055, 0.46, 0.045), loc=(sx, -0.02, 0.62), mat=iron, bevel=0.01)
+        add_box(f"LegF_{sx}", (0.05, 0.06, 0.41), loc=(sx, 0.16, 0.205), mat=iron, bevel=0.008)
+        add_box(f"LegB_{sx}", (0.05, 0.06, 0.88), loc=(sx, -0.25, leg_z), rot=(tilt, 0, 0), mat=iron, bevel=leg_bevel)
+        add_box(f"SeatRail_{sx}", (0.06, 0.46, 0.052), loc=(sx, -0.025, 0.402), mat=iron)
+        add_box(f"ArmPost_{sx}", (0.04, 0.05, 0.17), loc=(sx, 0.16, 0.535), mat=iron)
+        add_box(f"Arm_{sx}", (0.055, 0.49, 0.032), loc=(sx, -0.04, 0.626), mat=iron, bevel=0.008)
+        joints.extend((f"SeatSlat_{i}", f"SeatRail_{sx}") for i in range(4))
+        joints.extend((f"BackSlat_{i}", f"LegB_{sx}") for i in range(3))
+        joints.extend([(f"LegF_{sx}", f"SeatRail_{sx}"), (f"LegB_{sx}", f"SeatRail_{sx}"),
+                       (f"Arm_{sx}", f"LegB_{sx}"), (f"Arm_{sx}", f"ArmPost_{sx}"), (f"ArmPost_{sx}", "SeatSlat_3")])
 
+    check_furniture_joints(joints)
     export_asset("bench_campus")
 
 
